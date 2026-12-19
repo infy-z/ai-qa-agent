@@ -1,4 +1,4 @@
-# AI QA Agent — v0.2
+# AI QA Agent — v0.3
 
 **Pitch:** Point it at any website. It tests the site like a QA engineer and
 produces a client-ready report with a health score, broken links, form and
@@ -37,7 +37,7 @@ python3 -m venv .venv && .venv/bin/pip install playwright
 
 Without Playwright it still runs all HTTP/HTML checks (graceful fallback).
 
-## What v0.2 checks
+## What v0.3 checks
 
 - Availability, HTTPS, HTML load time, title, meta description
 - Broken links (sampled, configurable with `--max-links`)
@@ -56,6 +56,19 @@ Without Playwright it still runs all HTTP/HTML checks (graceful fallback).
 1. **Paid audit:** ₹4,999–₹14,999 per site, report in 48 hours.
 2. **Monthly monitoring:** ₹2,999–₹9,999/month per site, weekly audits + alerts.
 3. **SaaS:** self-serve dashboard once 10+ paying clients ask for it.
+
+- **Deep asset debugging (v0.3):** broken JS/CSS/image assets, inline JS
+  syntax errors, CSS brace balance, invalid JSON-LD
+- **SEO:** canonical, Open Graph/Twitter, title/meta lengths, robots.txt,
+  sitemap.xml, noindex detection
+- **GEO/AEO:** structured-data types, FAQPage schema, llms.txt,
+  question-style headings — readiness for Google AI Overviews & ChatGPT
+- **Security headers:** HSTS, CSP, X-Content-Type-Options
+
+## Versions
+
+Every release is tagged (`v0.1.0`, `v0.2.0`, `v0.3.0`, …) — download any older
+version from GitHub Releases. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Roadmap
 

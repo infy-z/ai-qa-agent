@@ -3,3 +3,7 @@ __pycache__/
 *.pyc
 reports/
 .DS_Store
+
+# Private business files - never publish
+PITCH-TARGETS.md
+PITCHES-TOP5.md
