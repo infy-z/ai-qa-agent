@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI QA Agent — Free Website Audit by Md Zahid</title>
+<meta name="description" content="Point the AI QA Agent at any website and get a client-ready report: health score, broken links, form, accessibility and mobile checks. Free and open source.">
+<style>
+  :root{--bg:#0b1020;--card:#141a30;--text:#eef1ff;--muted:#a7b0d0;--accent:#35d07f;--accent2:#5aa9ff}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  .wrap{max-width:1020px;margin:0 auto;padding:0 20px}
+  header{padding:22px 0;display:flex;justify-content:space-between;align-items:center}
+  .logo{font-weight:800;font-size:20px}.logo span{color:var(--accent)}
+  .btn{display:inline-block;background:var(--accent);color:#06220f;font-weight:700;padding:13px 22px;border-radius:12px;text-decoration:none}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid #2b3560}
+  .hero{padding:64px 0 40px;text-align:center}
+  h1{font-size:clamp(34px,6vw,58px);line-height:1.08;margin:0 0 18px}
+  h1 .hl{color:var(--accent)}
+  .sub{color:var(--muted);font-size:19px;max-width:680px;margin:0 auto 30px;line-height:1.55}
+  .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .code{background:#0d1328;border:1px solid #24305c;border-radius:14px;padding:18px 20px;text-align:left;max-width:640px;margin:36px auto 0;overflow-x:auto}
+  .code pre{margin:0;color:#c9f7dd;font-size:15px;line-height:1.6}
+  section{padding:44px 0}
+  h2{font-size:30px;margin:0 0 22px;text-align:center}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid #232c52;border-radius:16px;padding:22px}
+  .card h3{margin:0 0 8px;font-size:18px}.card p{margin:0;color:var(--muted);line-height:1.55}
+  .score{font-size:64px;font-weight:800;color:var(--accent)}
+  .price{font-size:34px;font-weight:800}.price small{font-size:15px;color:var(--muted);font-weight:400}
+  .card ul{color:var(--muted);line-height:1.9;padding-left:18px}
+  .pop{border-color:var(--accent)}
+  footer{padding:36px 0 48px;color:var(--muted);text-align:center;border-top:1px solid #1c2447}
+  a{color:var(--accent2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">AI QA <span>Agent</span></div>
+    <a class="btn ghost" href="https://github.com/infy-z/ai-qa-agent">GitHub</a>
+  </header>
+
+  <div class="hero">
+    <h1>Your website has bugs.<br><span class="hl">Find them in 60 seconds.</span></h1>
+    <p class="sub">Point the AI QA Agent at any website. It crawls your pages like a QA engineer and
+    gives you a client-ready report — health score, broken links, broken forms,
+    accessibility and mobile issues. Free and open source.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/infy-z/ai-qa-agent">Get it free on GitHub</a>
+      <a class="btn ghost" href="#pricing">Get a done-for-you audit</a>
+    </div>
+    <div class="code"><pre>git clone https://github.com/infy-z/ai-qa-agent.git
+cd ai-qa-agent
+python3 auditor.py https://your-website.com
+# → Health score + full report in reports/</pre></div>
+  </div>
+
+  <section>
+    <h2>What it checks</h2>
+    <div class="grid">
+      <div class="card"><h3>🕷️ Multi-page crawl</h3><p>Audits your homepage plus up to 10+ pages — status, load time, titles, headings on every page.</p></div>
+      <div class="card"><h3>🔗 Broken links &amp; forms</h3><p>Dead links, forms with no submit button, unlabelled inputs, passwords over HTTP.</p></div>
+      <div class="card"><h3>📱 Mobile readiness</h3><p>Viewport setup, fixed widths that break phone layouts, tiny fonts, missing responsive CSS.</p></div>
+      <div class="card"><h3>♿ Accessibility</h3><p>Images without alt text, buttons and links with no text, heading structure problems.</p></div>
+      <div class="card"><h3>⚡ Performance &amp; SEO</h3><p>Slow pages, missing titles and meta descriptions, HTTPS problems.</p></div>
+      <div class="card"><h3>📊 Client-ready report</h3><p>A health score out of 100 with issues ranked critical → minor, in HTML, Markdown and JSON.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Real results</h2>
+    <div class="grid">
+      <div class="card" style="text-align:center"><div class="score">94</div><p>python.org — 8 pages crawled, mobile-ready</p></div>
+      <div class="card" style="text-align:center"><div class="score">77</div><p>example.com — caught missing responsive CSS</p></div>
+      <div class="card" style="text-align:center"><div class="score">42</div><p>A live e-commerce store — 21 issues incl. 178 images without alt text</p></div>
+    </div>
+  </section>
+
+  <section id="pricing">
+    <h2>Want it done for you?</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>Free tool</h3>
+        <div class="price">₹0</div>
+        <ul><li>Full open-source auditor</li><li>Run it on unlimited sites</li><li>Customize every check</li></ul>
+        <a class="btn ghost" href="https://github.com/infy-z/ai-qa-agent">Download free</a>
+      </div>
+      <div class="card pop">
+        <h3>Done-for-you audit ⭐</h3>
+        <div class="price">₹4,999 <small>one-time</small></div>
+        <ul><li>Full site audit by a QA engineer</li><li>Prioritized fix list, in plain English</li><li>Delivered in 48 hours</li><li>30-min walkthrough call</li></ul>
+        <a class="btn" href="https://github.com/infy-z">Book my audit</a>
+      </div>
+      <div class="card">
+        <h3>Monthly monitoring</h3>
+        <div class="price">₹2,999 <small>/month</small></div>
+        <ul><li>Weekly automated audits</li><li>Alerts when something breaks</li><li>Monthly health-score report</li></ul>
+        <a class="btn ghost" href="https://github.com/infy-z">Start monitoring</a>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Built by a QA engineer, not a template</h2>
+    <p class="sub" style="text-align:center">Md Zahid — 6+ years full-stack development, Playwright automation,
+    and AI/LLM evaluation. The agent encodes how a real QA engineer thinks about your site.</p>
+  </section>
+
+  <footer>
+    AI QA Agent · MIT licensed · Built by <a href="https://github.com/infy-z">Md Zahid</a>
+  </footer>
+</div>
+</body>
+</html>
