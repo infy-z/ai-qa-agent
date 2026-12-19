@@ -1,0 +1,3 @@
+# Optional: enables JS console-error checks + screenshots.
+# The core auditor runs on the Python standard library alone.
+playwright>=1.40
