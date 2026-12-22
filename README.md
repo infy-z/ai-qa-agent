@@ -1,4 +1,4 @@
-# AI QA Agent — v0.4
+# AI QA Agent — v0.5
 
 **Pitch:** Point it at any website. It tests the site like a QA engineer and
 produces a client-ready report with a health score, broken links, form and
@@ -6,7 +6,14 @@ accessibility issues, JavaScript console errors, and a screenshot.
 
 Built by Md Zahid (QA automation + AI evaluation) with Doom.
 
-## Desktop app (v0.4) — no command line, no Python needed
+## Desktop app (v0.5, Liquid Glass UI) — no command line, no Python needed
+
+A futuristic iOS-style frosted-glass interface built with
+[Flet](https://github.com/flet-dev/flet) (Apache-2.0): translucent blurred
+cards over a soft gradient, a big score ring, and category glass cards
+(Bugs, SEO, GEO/AEO, Fonts, Performance, Mobile, Accessibility, Security)
+you can expand for issues with plain-English fix hints. The HTML report
+uses the same glass design.
 
 Download for your system from the
 [latest GitHub Release](https://github.com/infy-z/ai-qa-agent/releases/latest):
@@ -29,7 +36,9 @@ Reports are saved under `~/AI-QA-Agent-Reports/`.
 Run the desktop app from source instead:
 
 ```bash
-python3 desktop_app.py              # Python 3.9+ with Tkinter
+pip install -r requirements.txt     # Flet, for the Liquid Glass UI
+python3 desktop_app.py              # Liquid Glass UI (default)
+python3 desktop_app.py --tkinter    # classic UI, no dependencies
 python3 desktop_app.py --self-test  # offline engine check
 ```
 
@@ -37,7 +46,7 @@ Build the desktop binaries yourself (on each OS):
 
 ```bash
 pip install -r requirements-dev.txt
-pyinstaller ai-qa-agent.spec        # -> dist/AI-QA-Agent(.exe)
+flet pack desktop_app.py -n AI-QA-Agent -y   # -> dist/AI-QA-Agent(.exe)
 ```
 
 Windows/macOS/Linux binaries for each release are built automatically by
@@ -75,7 +84,7 @@ python3 -m venv .venv && .venv/bin/pip install playwright
 
 Without Playwright it still runs all HTTP/HTML checks (graceful fallback).
 
-## What v0.4 checks
+## What it checks (v0.4 engine, unchanged in v0.5)
 
 - **Fonts:** Google Fonts/Adobe/Bunny/Font Awesome detection, missing
   `font-display: swap` (invisible-text/FOIT risk), too many families/weights,
@@ -124,12 +133,12 @@ Without Playwright it still runs all HTTP/HTML checks (graceful fallback).
 
 ## Versions
 
-Every release is tagged (`v0.1.0`, `v0.2.0`, `v0.3.0`, `v0.4.0`, …) — download any older
+Every release is tagged (`v0.1.0`, …, `v0.5.0`, …) — download any older
 version from GitHub Releases. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Roadmap
 
-- v0.5: scheduled runs, email/Slack alerts, client dashboard
+- v0.6: scheduled runs, email/Slack alerts, client dashboard
 - AI-written bug explanations + fix suggestions (LLM)
 - Login-flow and checkout-flow testing, visual regression, API checks (v1.0)
 

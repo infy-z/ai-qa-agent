@@ -1,4 +1,4 @@
-# Build-only dependencies (desktop app packaging).
-# Runtime needs nothing beyond Python 3.9+ stdlib (see requirements.txt
-# for the optional Playwright extra used by the CLI).
+# Build-only dependencies (desktop app packaging via GitHub Actions).
+# flet pack uses PyInstaller under the hood.
+flet==1.1.4
 pyinstaller>=6.0

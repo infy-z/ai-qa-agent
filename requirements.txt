@@ -1,3 +1,5 @@
-# Optional: enables JS console-error checks + screenshots.
-# The core auditor runs on the Python standard library alone.
-playwright>=1.40
+# Desktop Liquid Glass UI (glass_app.py). The core auditor (auditor.py)
+# and the classic Tkinter UI run on the Python standard library alone.
+flet==1.1.4
+# Optional: enables JS console-error checks + screenshots in the CLI.
+# playwright>=1.40

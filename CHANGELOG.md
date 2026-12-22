@@ -2,6 +2,31 @@
 
 All notable versions. Older versions stay downloadable from GitHub Releases/tags.
 
+## v0.5.0 — 2026-12-22
+Liquid Glass UI release:
+- **New desktop UI** (`glass_app.py`, built with
+  [Flet](https://github.com/flet-dev/flet) 1.1.4, Apache-2.0 — Flutter
+  rendering in pure Python): futuristic iOS-style frosted-glass design —
+  translucent blurred cards over a soft cream/blue gradient, large
+  rounded corners, pill URL field, glowing Run Audit button, progress
+  bar, big circular score ring, severity chips, and a category glass-card
+  grid (Bugs, SEO, GEO/AEO, Fonts, Performance, Mobile, Accessibility,
+  Security) with status pills; expand a card to see issues with
+  plain-English fix hints. Open/export HTML/Markdown/JSON reports as
+  before; reports save to `~/AI-QA-Agent-Reports/<domain>/`
+- **HTML report redesigned** to match: glass cards (backdrop blur), SVG
+  score ring, category grid at a glance, fact pills, pages-crawled table
+  — same information as before; Markdown/JSON formats unchanged
+- Classic Tkinter UI kept as a zero-dependency fallback
+  (`python3 desktop_app.py --tkinter`); `desktop_app.py` now opens the
+  Liquid Glass UI by default when Flet is installed
+- Packaging: `flet pack` (PyInstaller under the hood) in GitHub Actions
+  for Windows/macOS/Linux; the app is larger than v0.4 (~108 MB on Linux)
+  because it bundles the Flutter runtime. Still unsigned (SmartScreen /
+  Gatekeeper click-through as in v0.4)
+- Audit engine, checks and scoring unchanged from v0.4.0
+- 48 offline unit tests (42 engine + 6 glass UI/report)
+
 ## v0.4.0 — 2026-12-22
 Desktop App release:
 - **Desktop app** (`desktop_app.py`, Tkinter, zero dependencies): paste a

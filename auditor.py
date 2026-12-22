@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI QA Agent - v0.4 (desktop app release: fonts + performance + bug fixes)
+AI QA Agent - v0.5 (Liquid Glass desktop UI; fonts + performance + bug fixes)
 Audits a website and generates a client-ready QA report.
 
 Checks:
@@ -42,7 +42,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urljoin, urlparse
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 UA = {"User-Agent": f"AI-QA-Agent/{VERSION} (+website audit)",
       "Accept-Encoding": "gzip"}
 
@@ -1568,42 +1568,114 @@ def render_md(r):
 
 
 def render_html(r):
+    """Liquid Glass HTML report: frosted cards, score ring, category
+    grid at a glance. Same information as the Markdown report."""
     score = r["score"]
-    colour = "#15803d" if score >= 80 else "#d97706" if score >= 50 else "#c00"
+    colour = "#16a34a" if score >= 80 else "#d97706" if score >= 50 else "#dc2626"
+    label = ("Excellent" if score >= 90 else "Good" if score >= 80 else
+             "Needs work" if score >= 50 else "Critical attention needed")
+    by_cat = r.get("issues_by_category") or {}
+    sev_counts = {s: sum(1 for i in r["issues"] if i["severity"] == s)
+                  for s in ("critical", "major", "minor", "info")}
+    icons = {"Bugs": "🐞", "SEO": "🔎", "GEO/AEO": "✨", "Fonts": "🔤",
+             "Performance": "⚡", "Mobile": "📱", "Accessibility": "♿",
+             "Security": "🛡️"}
+    cards = ""
+    for cat in CATEGORIES:
+        items = by_cat.get(cat) or []
+        real = [i for i in items if i["severity"] != "info"]
+        sevs = {i["severity"] for i in items}
+        status, scol = (("Critical", "#dc2626") if "critical" in sevs else
+                        ("Needs fix", "#d97706") if "major" in sevs else
+                        ("Minor", "#64748b") if real else
+                        ("Clean", "#16a34a"))
+        cards += (f"<a class='cat' href='#cat-{html.escape(cat)}'>"
+                  f"<span class='cat-icon'>{icons.get(cat, '•')}</span>"
+                  f"<span class='cat-name'>{html.escape(cat)}</span>"
+                  f"<span class='cat-count'>{len(real)} issue(s)</span>"
+                  f"<span class='pill' style='color:{scol}'>{status}</span></a>")
     sections = ""
     for cat, items in _grouped_issues(r):
         rows = "".join(
-            f"<tr><td class='{i['severity']}'>{i['severity'].upper()}</td>"
-            f"<td>{html.escape(i['message'])}</td></tr>" for i in items)
-        sections += (f"<h2>{html.escape(cat)} ({len(items)})</h2>"
-                     f"<table><tr><th>Severity</th><th>Issue</th></tr>"
-                     f"{rows}</table>")
+            f"<div class='issue'><span class='pill {i['severity']}'>"
+            f"{i['severity'].upper()}</span><span>"
+            f"{html.escape(i['message'])}</span></div>" for i in items)
+        sections += (f"<section class='glass' id='cat-{html.escape(cat)}'>"
+                     f"<h2>{icons.get(cat, '')} {html.escape(cat)} "
+                     f"<span class='muted'>({len(items)})</span></h2>"
+                     f"{rows}</section>")
     if not sections:
-        sections = "<p>✅ No issues found in this pass.</p>"
+        sections = "<section class='glass'><p>✅ No issues found in this pass.</p></section>"
+    deep = r.get("deep") or {}
+    perf, fonts = deep.get("performance") or {}, deep.get("fonts") or {}
+    facts = [f"HTTP {r['status']}", f"HTML load {r['load_ms']} ms"]
+    if r.get("ttfb_ms"):
+        facts.append(f"TTFB {r['ttfb_ms']} ms")
+    facts += [f"Links checked {r['counts']['links_checked']}",
+              f"Broken {r['counts']['broken_links']}",
+              f"Images {r['counts']['images']}",
+              f"Forms {r['counts']['forms']}",
+              f"Buttons {r['counts']['buttons']}"]
+    if perf:
+        facts.append(f"Page weight (sampled) "
+                     f"{perf.get('page_weight_sampled_bytes', 0) / 1e6:.2f} MB")
+        facts.append(f"~{perf.get('request_estimate', '?')} requests")
+        facts.append(f"DOM {perf.get('dom_elements', '?')} elements")
+        facts.append(f"Compression {perf.get('compression') or 'none'}")
+    if fonts:
+        facts.append("Fonts: " + (", ".join(fonts.get("services") or [])
+                                  or "self-hosted/none"))
+        if fonts.get("families"):
+            facts.append("Families: " + ", ".join(fonts["families"]))
+    if r.get("mobile"):
+        m = r["mobile"]
+        facts.append(f"Mobile viewport: {m['viewport'] or 'MISSING'}")
+        facts.append(f"@media rules: {m['media_queries']}")
+    facts_html = "".join(f"<span class='fact'>{html.escape(f)}</span>"
+                         for f in facts)
     pages_html = ""
     if r.get("pages_crawled"):
         rows = "".join(
             f"<tr><td>{html.escape(p['path'])}</td><td>{p['status']}</td>"
             f"<td>{p['load_ms']} ms</td><td>{p['issues']}</td></tr>"
             for p in r["pages_crawled"])
-        pages_html = ("<h2>Pages crawled</h2><table><tr><th>Path</th>"
-                      "<th>HTTP</th><th>Load</th><th>Issues</th></tr>"
-                      f"{rows}</table>")
+        pages_html = ("<section class='glass'><h2>Pages crawled</h2>"
+                      "<table><tr><th>Path</th><th>HTTP</th><th>Load</th>"
+                      f"<th>Issues</th></tr>{rows}</table></section>")
+    circ = 2 * 3.14159 * 64
+    dash = circ * score / 100
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QA Audit — {html.escape(r['final_url'])}</title>
-<style>body{{font-family:system-ui,sans-serif;max-width:860px;margin:40px auto;padding:0 20px;color:#111}}
-.score{{font-size:56px;font-weight:800;color:{colour}}} table{{width:100%;border-collapse:collapse;margin:8px 0 24px}}
-td,th{{border-bottom:1px solid #ddd;padding:10px;text-align:left;vertical-align:top}}
-.critical{{color:#c00;font-weight:700}} .major{{color:#d97706;font-weight:700}}
-.minor{{color:#666}} .info{{color:#2563eb}}</style></head><body>
-<h1>QA Audit Report</h1><p>{html.escape(r['final_url'])}</p>
-<div class="score">{score}/100</div>
-<p>HTTP {r['status']} · HTML load {r['load_ms']} ms · Links checked {r['counts']['links_checked']} ·
-Broken {r['counts']['broken_links']} · Forms {r['counts']['forms']} · Images {r['counts']['images']}</p>
+<style>
+*{{box-sizing:border-box}} body{{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:#14213d;background:linear-gradient(135deg,#fff7ed,#eef4ff 45%,#e0f2fe 75%,#ede9fe);min-height:100vh;padding:36px 20px 56px}}
+.wrap{{max-width:980px;margin:0 auto}} h1{{font-size:34px;margin:0 0 4px;letter-spacing:-.02em}} h2{{font-size:20px;margin:0 0 14px}}
+.muted{{color:#5b6b8c}} .url{{color:#4f46e5;word-break:break-all}}
+.glass{{background:rgba(255,255,255,.62);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);border:1.2px solid rgba(255,255,255,.75);border-radius:28px;box-shadow:0 18px 44px rgba(46,74,122,.16);padding:26px;margin:18px 0}}
+.hero{{display:flex;gap:28px;align-items:center;flex-wrap:wrap}} .ring{{position:relative;width:150px;height:150px;flex:none}}
+.ring svg{{transform:rotate(-90deg)}} .ring-num{{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}}
+.ring-num b{{font-size:46px;color:{colour};line-height:1}} .ring-num span{{color:#5b6b8c;font-size:13px}}
+.pill{{display:inline-block;padding:4px 11px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(255,255,255,.85);white-space:nowrap}}
+.critical{{color:#dc2626;background:#fee2e2}} .major{{color:#d97706;background:#fef3c7}} .minor{{color:#64748b;background:#e2e8f0}} .info{{color:#2563eb;background:#dbeafe}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin:18px 0}}
+.cat{{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:inherit;background:rgba(255,255,255,.58);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1.2px solid rgba(255,255,255,.75);border-radius:24px;box-shadow:0 12px 30px rgba(46,74,122,.13);padding:18px;transition:transform .15s}}
+.cat:hover{{transform:translateY(-3px)}} .cat-icon{{font-size:24px}} .cat-name{{font-weight:700;font-size:16px}} .cat-count{{color:#5b6b8c;font-size:13px}} .cat .pill{{align-self:flex-start;margin-top:6px}}
+.issue{{display:flex;gap:12px;align-items:flex-start;background:rgba(255,255,255,.55);border-radius:16px;padding:11px 14px;margin:8px 0;font-size:14px}}
+.facts{{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}} .fact{{background:rgba(255,255,255,.7);border-radius:999px;padding:5px 12px;font-size:12.5px;color:#334155}}
+table{{width:100%;border-collapse:collapse}} td,th{{border-bottom:1px solid rgba(20,33,61,.08);padding:9px;text-align:left;font-size:14px}}
+footer{{color:#5b6b8c;font-size:13px;text-align:center;margin-top:26px}}
+</style></head><body><div class="wrap">
+<h1>QA Audit Report</h1><div class="url">{html.escape(r['final_url'])}</div>
+<div class="muted">{html.escape(r.get('title') or '')}</div>
+<section class="glass hero">
+<div class="ring"><svg width="150" height="150"><circle cx="75" cy="75" r="64" fill="none" stroke="#e2e8f0" stroke-width="13"/><circle cx="75" cy="75" r="64" fill="none" stroke="{colour}" stroke-width="13" stroke-linecap="round" stroke-dasharray="{dash:.1f} {circ:.1f}"/></svg><div class="ring-num"><b>{score}</b><span>/ 100</span></div></div>
+<div style="flex:1;min-width:260px"><h2 style="font-size:26px;margin-bottom:8px">{label}</h2>
+<div><span class="pill critical">{sev_counts['critical']} critical</span> <span class="pill major">{sev_counts['major']} major</span> <span class="pill minor">{sev_counts['minor']} minor</span> <span class="pill info">{sev_counts['info']} info</span></div>
+<div class="facts">{facts_html}</div></div></section>
+<div class="grid">{cards}</div>
 {sections}{pages_html}
-<p style="color:#888">Generated by AI QA Agent v{VERSION}</p></body></html>"""
-
+<footer>Generated by AI QA Agent v{VERSION} · Liquid Glass report</footer>
+</div></body></html>"""
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
