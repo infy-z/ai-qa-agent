@@ -81,24 +81,26 @@ jobs:
           if-no-files-found: error
 
       - name: Attach binary to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, 'v0.6.0')
+        if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, 'v0.7.0')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.6.0' }}
-          name: AI QA Agent v0.6.0 — Deep Technical Detail + Contact
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.7.0' }}
+          name: AI QA Agent v0.7.0 — Blueprint Workspace
           body: |
-            # ✨ AI QA Agent v0.6.0 — Deep Technical Detail + Contact
+            # ✨ AI QA Agent v0.7.0 — Blueprint Workspace
 
             **Audit any website like a QA engineer — bugs, technical SEO,
             fonts & performance, with the exact code location of every
-            issue.** Free desktop app for Windows, macOS and Linux.
-            No command line, no Python, no signup.
+            issue, project history and verified rechecks.** Free desktop
+            app for Windows, macOS and Linux. No command line, no Python,
+            no signup, **no AI key needed** (deterministic mode).
 
-            Paste a website address, press **Run Audit**, and read the
-            score ring + category glass cards (Bugs, SEO, GEO/AEO, Fonts,
-            Performance, Mobile, Accessibility, Security) at a glance.
-            Expand any issue to see its exact page, element, code snippet,
-            measured evidence, why it matters, and step-by-step fix.
+            Paste a website address, pick Quick/Standard/Deep, press
+            **Run Audit**, and read the score ring + category glass cards
+            at a glance. Every finding shows rule ID, status, confidence,
+            expected vs observed, exact page/element/code snippet,
+            evidence and fix steps. Re-run later to see what is new,
+            still present, or **resolved — verified by recheck**.
 
             ## ⬇️ Download
 
@@ -110,24 +112,32 @@ jobs:
 
             App size ~108 MB (Liquid Glass/Flutter engine bundled inside).
 
-            ## 🆕 What's new in v0.6.0
+            ## 🆕 What's new in v0.7.0
 
-            - **Deep issue framework:** every issue is a structured record
-              — id, page URL, exact element/selector/attribute, code
-              snippet of the offending HTML/CSS/JS, measured evidence,
-              why it matters, fix steps, effort/impact — in the app and
-              in HTML/Markdown/JSON reports (old JSON keys kept)
-            - **New technical SEO checks:** canonical mismatch, per-page
-              noindex/nofollow, robots.txt directive parsing (per crawler
-              group), sitemap URL sampling, redirect chains, www/non-www
-              + http→https consistency, URL structure, generic anchor
-              text, schema required-field validation, crawl depth/orphans,
-              trailing-slash duplicates, hreflang x-default
-            - **Contact Md inside the app:** "Get these bugs fixed" card
-              with pre-filled Email / Call / WhatsApp buttons
-            - **Search & filter** issues; copy any issue's full detail
-            - **Animated README hero** + detailed docs and release notes
-            - 61 offline unit tests
+            - **Projects + history:** local SQLite workspace, presets
+              (Quick/Standard/Deep/Custom), scope preview, cancel
+            - **Finding lifecycle:** candidate/confirmed/intermittent/
+              resolved/accepted/inconclusive with fingerprint grouping;
+              resolved only after a comparable recheck
+            - **Rule registry:** NAV/BUG/SEO/GEO/FONT/PERF/MOB/A11Y/SEC/
+              PLAT IDs, status/confidence/expected/observed/steps/WCAG
+            - **Coverage honesty:** checked/passed/failed/skipped/
+              inconclusive per category — skipped never counted passed
+            - **Platform packs:** Shopify/WordPress/static/SPA detection
+              + static checks; journeys/cart = roadmap, never faked
+            - **Accessibility:** WCAG mapping, contrast, touch targets,
+              manual-review tasks
+            - **Workspace UI:** Projects/Audit/Findings/Reports/
+              Journeys (roadmap)/Integrations (roadmap)/Settings
+            - **Animated coding hero** in README + complete features
+              list + blueprint roadmap table (implemented vs planned)
+            - 73 offline tests incl. seeded-defect fixture recheck
+
+            ## 🧩 Features (complete list in README)
+
+            Bugs · technical SEO · GEO/AEO · fonts · performance ·
+            mobile · accessibility · security · exact code locations ·
+            HTML/Markdown/JSON reports · contact Md in-app.
 
             ## 📬 Get these bugs fixed
 
@@ -135,14 +145,13 @@ jobs:
             📧 zahidmd248@gmail.com · 📞 +91 9315102817 ·
             💬 https://wa.me/919315102817
             Done-for-you audit/fix from **₹4,999** · Monitoring
-            **₹2,999/month**. The Email button in the app pre-fills your
-            site, score and top issues — just press send.
+            **₹2,999/month**.
 
             ## ⬆️ Upgrading
 
             Download the new file for your system and replace the old app.
-            Reports and settings are untouched. Older versions stay
-            downloadable: https://github.com/infy-z/ai-qa-agent/releases
-            Full details: CHANGELOG.md and README.md in the repo.
+            Older versions stay downloadable:
+            https://github.com/infy-z/ai-qa-agent/releases
+            Full details: CHANGELOG.md, README.md, docs/BLUEPRINT-GAP.md.
           files: release-assets/*
           fail_on_unmatched_files: true
