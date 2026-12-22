@@ -1,11 +1,5 @@
 name: Build Desktop App
 
-# Builds the AI QA Agent desktop app for Windows, macOS and Linux.
-# - Manual run: Actions tab -> "Build Desktop App" -> Run workflow
-#   (binaries are attached to the run as downloadable artifacts).
-# - Tag push (v*): binaries are also attached to the GitHub Release
-#   for that tag, so every version stays downloadable.
-
 on:
   workflow_dispatch:
   push:
@@ -15,7 +9,7 @@ on:
       - "v*"
 
 permissions:
-  contents: write  # needed to attach binaries to the Release on tag push
+  contents: write
 
 jobs:
   build:
@@ -87,39 +81,68 @@ jobs:
           if-no-files-found: error
 
       - name: Attach binary to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, 'v0.5.0')
+        if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, 'v0.6.0')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.5.0' }}
-          name: AI QA Agent v0.5.0 — Liquid Glass UI
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.6.0' }}
+          name: AI QA Agent v0.6.0 — Deep Technical Detail + Contact
           body: |
-            ## AI QA Agent v0.5.0 — Liquid Glass UI
+            # ✨ AI QA Agent v0.6.0 — Deep Technical Detail + Contact
 
-            A futuristic iOS-style frosted-glass redesign, built with
-            [Flet](https://github.com/flet-dev/flet). No command line, no
-            Python needed. Download for your system below, paste a website
-            address, press **Run Audit**, and read the score ring and
-            category glass cards at a glance.
+            **Audit any website like a QA engineer — bugs, technical SEO,
+            fonts & performance, with the exact code location of every
+            issue.** Free desktop app for Windows, macOS and Linux.
+            No command line, no Python, no signup.
 
-            - **Windows:** `AI-QA-Agent-Windows.exe` — double-click to run.
-              If Windows SmartScreen warns (app is unsigned): **More info → Run anyway**.
-            - **macOS:** `AI-QA-Agent-macOS.zip` — unzip, then open
-              `AI-QA-Agent.app`. If Gatekeeper blocks it (app is unsigned):
-              **System Settings → Privacy & Security → Open Anyway**.
-            - **Linux:** `AI-QA-Agent-Linux` — `chmod +x AI-QA-Agent-Linux`, then run it.
+            Paste a website address, press **Run Audit**, and read the
+            score ring + category glass cards (Bugs, SEO, GEO/AEO, Fonts,
+            Performance, Mobile, Accessibility, Security) at a glance.
+            Expand any issue to see its exact page, element, code snippet,
+            measured evidence, why it matters, and step-by-step fix.
 
-            ### New in v0.5.0
-            - Liquid Glass desktop UI (Flet/Flutter): translucent frosted
-              cards over a soft gradient, big score ring, category cards
-              (Bugs, SEO, GEO/AEO, Fonts, Performance, Mobile,
-              Accessibility, Security) with status pills, expandable
-              issues with severity chips and plain-English fix hints
-            - HTML report redesigned to match: glass cards, SVG score
-              ring, category grid at a glance (same information)
-            - Classic Tkinter UI kept as fallback (`--tkinter`)
-            - Audit engine and scoring unchanged from v0.4.0
-            - 48 offline unit tests
+            ## ⬇️ Download
 
-            Full details: CHANGELOG.md. Older versions stay downloadable below.
+            | Your system | File | How to run |
+            |---|---|---|
+            | 🪟 Windows | `AI-QA-Agent-Windows.exe` | Double-click. SmartScreen? **More info → Run anyway** (unsigned) |
+            | 🍎 macOS | `AI-QA-Agent-macOS.zip` | Unzip, open the app. Blocked? **System Settings → Privacy & Security → Open Anyway** |
+            | 🐧 Linux | `AI-QA-Agent-Linux` | `chmod +x AI-QA-Agent-Linux`, then run it |
+
+            App size ~108 MB (Liquid Glass/Flutter engine bundled inside).
+
+            ## 🆕 What's new in v0.6.0
+
+            - **Deep issue framework:** every issue is a structured record
+              — id, page URL, exact element/selector/attribute, code
+              snippet of the offending HTML/CSS/JS, measured evidence,
+              why it matters, fix steps, effort/impact — in the app and
+              in HTML/Markdown/JSON reports (old JSON keys kept)
+            - **New technical SEO checks:** canonical mismatch, per-page
+              noindex/nofollow, robots.txt directive parsing (per crawler
+              group), sitemap URL sampling, redirect chains, www/non-www
+              + http→https consistency, URL structure, generic anchor
+              text, schema required-field validation, crawl depth/orphans,
+              trailing-slash duplicates, hreflang x-default
+            - **Contact Md inside the app:** "Get these bugs fixed" card
+              with pre-filled Email / Call / WhatsApp buttons
+            - **Search & filter** issues; copy any issue's full detail
+            - **Animated README hero** + detailed docs and release notes
+            - 61 offline unit tests
+
+            ## 📬 Get these bugs fixed
+
+            **Md Zahid — AI QA & Technical SEO**
+            📧 zahidmd248@gmail.com · 📞 +91 9315102817 ·
+            💬 https://wa.me/919315102817
+            Done-for-you audit/fix from **₹4,999** · Monitoring
+            **₹2,999/month**. The Email button in the app pre-fills your
+            site, score and top issues — just press send.
+
+            ## ⬆️ Upgrading
+
+            Download the new file for your system and replace the old app.
+            Reports and settings are untouched. Older versions stay
+            downloadable: https://github.com/infy-z/ai-qa-agent/releases
+            Full details: CHANGELOG.md and README.md in the repo.
           files: release-assets/*
           fail_on_unmatched_files: true
