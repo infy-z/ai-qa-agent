@@ -50,10 +50,10 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Desktop self-test (offline, no GUI)
-        run: python desktop_app.py --self-test
+        run: python desktop_app.py --self-test && python glass_app.py --self-test
 
-      - name: Build one-file app with PyInstaller
-        run: pyinstaller ai-qa-agent.spec
+      - name: Build one-file app with Flet (PyInstaller under the hood)
+        run: flet pack desktop_app.py -n AI-QA-Agent -y
 
       - name: Package binary with a clear name
         shell: bash
@@ -87,17 +87,19 @@ jobs:
           if-no-files-found: error
 
       - name: Attach binary to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, 'v0.4.0')
+        if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, 'v0.5.0')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.4.0' }}
-          name: AI QA Agent v0.4.0 — Desktop App
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.5.0' }}
+          name: AI QA Agent v0.5.0 — Liquid Glass UI
           body: |
-            ## AI QA Agent v0.4.0 — Desktop App
+            ## AI QA Agent v0.5.0 — Liquid Glass UI
 
-            No command line, no Python needed. Download for your system below,
-            paste a website address, press **Run Audit**, and read the score and
-            issues in the window.
+            A futuristic iOS-style frosted-glass redesign, built with
+            [Flet](https://github.com/flet-dev/flet). No command line, no
+            Python needed. Download for your system below, paste a website
+            address, press **Run Audit**, and read the score ring and
+            category glass cards at a glance.
 
             - **Windows:** `AI-QA-Agent-Windows.exe` — double-click to run.
               If Windows SmartScreen warns (app is unsigned): **More info → Run anyway**.
@@ -106,23 +108,17 @@ jobs:
               **System Settings → Privacy & Security → Open Anyway**.
             - **Linux:** `AI-QA-Agent-Linux` — `chmod +x AI-QA-Agent-Linux`, then run it.
 
-            ### New in v0.4.0
-            - Desktop app: one-click audit, progress, score + issues grouped by
-              category (Bugs, SEO, Fonts, Performance, Mobile, Accessibility,
-              Security, GEO/AEO), open/export HTML/Markdown/JSON reports
-            - Fonts checks: font-display/FOIT risk, families/weights, woff2 vs
-              ttf/otf, large font files, preload
-            - Performance checks: page weight, requests, oversized images,
-              render-blocking CSS/JS, compression, cache headers, TTFB, large DOM
-            - Bug checks: broken anchors, mixed content, duplicate IDs,
-              missing lang/charset
-            - SEO checks: duplicate title/meta, heading-order skips, internal
-              links/orphans, generic image filenames
-            - Fix: bot-protected/login 403s (e.g. Shopify, Cloudflare) are info,
-              not broken links
-            - Fix: title extraction false positive
-            - Scoring recalibrated; scores are not directly comparable with v0.3
-            - 42 offline unit tests
+            ### New in v0.5.0
+            - Liquid Glass desktop UI (Flet/Flutter): translucent frosted
+              cards over a soft gradient, big score ring, category cards
+              (Bugs, SEO, GEO/AEO, Fonts, Performance, Mobile,
+              Accessibility, Security) with status pills, expandable
+              issues with severity chips and plain-English fix hints
+            - HTML report redesigned to match: glass cards, SVG score
+              ring, category grid at a glance (same information)
+            - Classic Tkinter UI kept as fallback (`--tkinter`)
+            - Audit engine and scoring unchanged from v0.4.0
+            - 48 offline unit tests
 
             Full details: CHANGELOG.md. Older versions stay downloadable below.
           files: release-assets/*
