@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI QA Agent - v0.6 (deep technical detail + contact; Liquid Glass UI)
+AI QA Agent - v0.7 (Blueprint Workspace: projects, lifecycle, coverage)
 Audits a website and generates a client-ready QA report.
 
 Checks:
@@ -42,7 +42,18 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urljoin, urlparse
 
-VERSION = "0.6.0"
+try:  # modular blueprint package; engine stays stdlib-only
+    from ai_qa import (MANUAL_REVIEW_TASKS, SCHEMA_VERSION, Store,
+                       accessibility_checks, annotate, build_coverage,
+                       classify, default_store_path, detect_platform,
+                       lifecycle_summary, platform_checks,
+                       resolve_preset, scope_preview)
+    from ai_qa import reports as _qa_reports
+except Exception:  # pragma: no cover - single-file fallback
+    MANUAL_REVIEW_TASKS, SCHEMA_VERSION = [], "2.0"
+    Store = None
+
+VERSION = "0.7.0"
 
 # Public contact shown in the app + every report (approved by Md
 # 2026-12-22) so customers can ask him to fix the bugs / SEO found.
@@ -1910,7 +1921,7 @@ def enrich_issue(raw, index, final_url="", parser=None):
     why, fix, effort, impact = _why_fix(msg, cat)
     title = detail.get("title") or re.split(r"\s+-\s+|\s+—\s+|:\s+",
                                             msg or "")[0][:110]
-    return {
+    enriched = {
         "id": f"QA-{index:03d}",
         "severity": sev, "category": cat, "message": msg,
         "title": title,
@@ -1923,6 +1934,10 @@ def enrich_issue(raw, index, final_url="", parser=None):
         "effort": detail.get("effort") or effort,
         "impact": detail.get("impact") or impact,
     }
+    try:
+        return classify(enriched)
+    except Exception:
+        return enriched
 
 
 def issue_detail_text(i):
@@ -2312,8 +2327,9 @@ def _normalize_url(url):
     return url
 
 
-def run_audit(url, max_pages=10, max_links=25, out_dir=None,
-              progress_callback=None):
+def run_audit(url, max_pages=None, max_links=None, out_dir=None,
+              progress_callback=None, preset=None, project=None,
+              store_path=None, cancel_event=None):
     """Run a full audit. Used by the CLI and the desktop app.
 
     progress_callback(message: str, fraction: float|None) is called as
@@ -2322,12 +2338,17 @@ def run_audit(url, max_pages=10, max_links=25, out_dir=None,
     Raises AuditError with a friendly message for bad/unreachable URLs.
     """
     def progress(message, fraction=None):
+        if cancel_event is not None and cancel_event.is_set():
+            raise AuditError("Audit cancelled by user. Partial results "
+                             "were not saved as a completed run.")
         if progress_callback:
             try:
                 progress_callback(message, fraction)
             except Exception:
                 pass
 
+    preset_name, max_pages, max_links = resolve_preset(
+        preset, max_pages, max_links)
     url = _normalize_url(url)
     is_web = urlparse(url).scheme in ("http", "https")
     if out_dir is None:
@@ -2413,6 +2434,12 @@ def run_audit(url, max_pages=10, max_links=25, out_dir=None,
                                "associated label"))
 
     issues.extend(bug_checks(parser, final_url))
+    platform = detect_platform(parser, text, home["headers"], final_url)
+    for sev, cat, msg, detail in platform_checks(
+            parser, text, final_url, platform):
+        issues.append(issue(sev, cat, msg, **detail))
+    for sev, cat, msg, detail in accessibility_checks(parser, final_url):
+        issues.append(issue(sev, cat, msg, **detail))
 
     # Link check (dedupe without fragment, skip anchors/mailto/tel/js)
     seen, to_check = set(), []
@@ -2520,14 +2547,30 @@ def run_audit(url, max_pages=10, max_links=25, out_dir=None,
     score, per_category = score_issues(issues)
     issue_dicts = [enrich_issue(raw, n, final_url, parser)
                    for n, raw in enumerate(issues, 1)]
+    annotate(issue_dicts)
     by_category = {cat: [i for i in issue_dicts if i["category"] == cat]
                    for cat in CATEGORIES}
     for i in issue_dicts:  # safety: never drop an unknown category
         if i["category"] not in by_category:
             by_category[i["category"]] = [i]
 
+    coverage = build_coverage(
+        issue_dicts, pages=pages, browser_extras=extras,
+        platform=platform.get("platform", ""),
+        links_checked=min(len(to_check), max_links) if is_web else 0,
+        links_total=len(to_check))
     result = {
         "version": VERSION,
+        "schema_version": SCHEMA_VERSION,
+        "preset": preset_name,
+        "scope": scope_preview(url, preset_name, max_pages, max_links),
+        "platform": platform,
+        "coverage": coverage,
+        "lifecycle_summary": lifecycle_summary(issue_dicts),
+        "manual_review_tasks": MANUAL_REVIEW_TASKS,
+        "deterministic_mode": True,
+        "ai_connector": "not configured (optional; deterministic audit "
+                        "needs no AI key)",
         "url": url, "final_url": final_url, "status": status,
         "load_ms": home["load_ms"], "ttfb_ms": home["ttfb_ms"],
         "title": parser.clean_title, "score": score,
@@ -2546,6 +2589,24 @@ def run_audit(url, max_pages=10, max_links=25, out_dir=None,
         "pages": pages, "pages_crawled": pages, "deep": deep,
         "audited_at": datetime.now(timezone.utc).isoformat(),
     }
+    if project is not None and Store is not None:
+        try:
+            store = Store(store_path)
+            proj = store.create_project(
+                project.get("name") or urlparse(final_url).netloc
+                or "Project",
+                project.get("url") or url,
+                allowed_hosts=project.get("allowed_hosts"),
+                preset=preset_name, max_pages=max_pages)
+            result["project"] = {k: proj.get(k) for k in
+                                 ("id", "name", "url", "preset",
+                                  "max_pages")}
+            result["changes"] = store.record_run(proj, result)
+            result["run_id"] = result["changes"]["run_id"]
+            result["lifecycle_summary"] = lifecycle_summary(issue_dicts)
+            store.close()
+        except Exception as e:  # history must never break an audit
+            result["history_error"] = f"{type(e).__name__}: {e}"
     report_paths = {"json": str(Path(out_dir, "report.json")),
                     "md": str(Path(out_dir, "report.md")),
                     "html": str(Path(out_dir, "report.html"))}
@@ -2595,6 +2656,16 @@ def render_md(r):
              f"{r['counts']['broken_links']}) · Images: "
              f"{r['counts']['images']} · Forms: {r['counts']['forms']} · "
              f"Buttons: {r['counts']['buttons']}", ""]
+    if r.get("project"):
+        lines += [f"Project: **{r['project'].get('name')}** · "
+                  f"Preset: {r.get('preset', 'Standard')} · "
+                  f"Run: {r.get('run_id', '')}", ""]
+    try:
+        lines += _qa_reports.platform_md(r)
+        lines += _qa_reports.changes_md(r)
+        lines += _qa_reports.coverage_md(r)
+    except Exception:
+        pass
     deep = r.get("deep") or {}
     perf = deep.get("performance") or {}
     fonts = deep.get("fonts") or {}
@@ -2641,6 +2712,15 @@ def render_md(r):
             if i.get("effort") or i.get("impact"):
                 lines.append(f"- **Effort:** {i.get('effort', '')} · "
                              f"**Impact:** {i.get('impact', '')}")
+            if i.get("ruleId"):
+                lines.append(
+                    f"- **Rule:** {i['ruleId']} v{i.get('ruleVersion','')} "
+                    f"· Status: {i.get('status','')} · Confidence: "
+                    f"{i.get('confidence','')}"
+                    + (f" · WCAG {i['wcag']}" if i.get("wcag") else "")
+                    + f" · Fingerprint: {i.get('fingerprint','')}")
+                lines.append(f"- **Expected:** {i.get('expected','')}")
+                lines.append(f"- **Observed:** {i.get('observed','')}")
             lines.append("")
     if r.get("pages_crawled"):
         lines.append("## Pages crawled")
@@ -2653,6 +2733,10 @@ def render_md(r):
                      f"@media rules={m['media_queries']} · fixed-wide "
                      f"elements={m['fixed_wide_elements']}")
         lines.append("")
+    try:
+        lines += _qa_reports.manual_md(r)
+    except Exception:
+        pass
     contact = r.get("contact") or contact_links(
         r.get("final_url", ""), r.get("score"), r.get("issues"))
     lines += ["## Get these bugs fixed", "",
@@ -2798,6 +2882,10 @@ def render_html(r):
         f"<a class='cta wa' "
         f"href='{html.escape(contact['whatsapp_url'], quote=True)}'>"
         "💬 WhatsApp</a></section>")
+    try:
+        coverage_section = _qa_reports.coverage_html(r)
+    except Exception:
+        coverage_section = ""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QA Audit — {html.escape(r['final_url'])}</title>
@@ -2832,8 +2920,8 @@ footer{{color:#5b6b8c;font-size:13px;text-align:center;margin-top:26px}}
 <div><span class="pill critical">{sev_counts['critical']} critical</span> <span class="pill major">{sev_counts['major']} major</span> <span class="pill minor">{sev_counts['minor']} minor</span> <span class="pill info">{sev_counts['info']} info</span></div>
 <div class="facts">{facts_html}</div></div></section>
 <div class="grid">{cards}</div>
-{sections}{pages_html}{contact_html}
-<footer>Generated by AI QA Agent v{VERSION} · Deep Technical Detail report · Contact: {contact['email']} · {contact['mobile']}</footer>
+{sections}{coverage_section}{pages_html}{contact_html}
+<footer>Generated by AI QA Agent v{VERSION} · Blueprint Workspace report · Contact: {contact['email']} · {contact['mobile']}</footer>
 </div></body></html>"""
 
 def main(argv=None):
@@ -2842,15 +2930,29 @@ def main(argv=None):
     ap.add_argument("url")
     ap.add_argument("--out", default=None,
                     help="Output folder (default: reports/<domain>)")
-    ap.add_argument("--max-links", type=int, default=25)
-    ap.add_argument("--max-pages", type=int, default=10,
+    ap.add_argument("--max-links", type=int, default=None)
+    ap.add_argument("--max-pages", type=int, default=None,
                     help="Same-domain pages to crawl (0 = homepage only)")
+    ap.add_argument("--preset", default=None,
+                    choices=["Quick", "Standard", "Deep", "Custom"],
+                    help="Audit preset (default Standard)")
+    ap.add_argument("--project", default=None,
+                    help="Project name: saves run + finding lifecycle "
+                         "to local SQLite workspace history")
+    ap.add_argument("--store", default=None,
+                    help="Workspace DB path (default "
+                         "~/AI-QA-Agent-Reports/workspace.db)")
     args = ap.parse_args(argv)
     domain = urlparse(args.url if "://" in args.url
                       else "https://" + args.url).netloc
     out = args.out or f"reports/{domain}"
     try:
-        r = audit(args.url, out, args.max_links, args.max_pages)
+        r = run_audit(args.url, max_pages=args.max_pages,
+                      max_links=args.max_links, out_dir=out,
+                      preset=args.preset,
+                      project=({"name": args.project, "url": args.url}
+                               if args.project else None),
+                      store_path=args.store)
     except AuditError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 2

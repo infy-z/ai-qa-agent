@@ -1,13 +1,14 @@
 <div align="center">
 
-<img src="docs/hero.svg" alt="AI QA Agent — paste a URL, run audit, see score and exact code locations" width="100%">
+<img src="docs/hero.svg" alt="AI QA Agent Blueprint Workspace — animated coding pipeline: project, crawl, rules, findings, recheck, resolved" width="100%">
 
 # ✨ AI QA Agent
 
 **Audit any website like a QA engineer — bugs, technical SEO, fonts & performance,
-with the exact code location of every issue. Free desktop app, no command line.**
+with the exact code location of every issue, project history and verified rechecks.
+Free desktop app, no command line, no AI key needed.**
 
-[![Version](https://img.shields.io/badge/version-v0.6.0-4f46e5)](https://github.com/infy-z/ai-qa-agent/releases)
+[![Version](https://img.shields.io/badge/version-v0.7.0-4f46e5)](https://github.com/infy-z/ai-qa-agent/releases)
 [![Download](https://img.shields.io/badge/download-Windows%20%7C%20macOS%20%7C%20Linux-16a34a)](https://github.com/infy-z/ai-qa-agent/releases/latest)
 [![Licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776ab)](https://www.python.org/)
@@ -36,6 +37,45 @@ Every single issue opens to **deep technical detail**:
 
 Then export a client-ready **HTML / Markdown / JSON** report — or press
 **Email Md / Call / WhatsApp** inside the app and get the bugs fixed for you.
+
+## 🧩 Complete features list
+
+**Workspace (new in v0.7.0)**
+- 🗂️ **Projects + history** — every audit saved to a local SQLite workspace; recent runs, last score, open findings per project
+- 🎛️ **Presets** — Quick / Standard / Deep / Custom with scope preview and cancel
+- 🔁 **Finding lifecycle** — candidate → confirmed → intermittent / resolved / accepted / inconclusive; **resolved only after a comparable recheck**, never assumed
+- 📊 **Changes since last run** — new / still present / resolved / intermittent / inconclusive, grouped by fingerprint (rule + route + element)
+- 🧾 **Rule registry** — every finding carries rule ID (`SEO-002`, `NAV-001`, `A11Y-004`…), version, status, confidence, expected vs observed, reproduction steps, WCAG criterion where applicable
+- 🎯 **Coverage honesty** — per-category checked / passed / failed / **skipped** / inconclusive; skipped checks listed with reasons and excluded from denominators — *never counted as passed*; browsers/viewports actually used; severe confirmed failures shown independently
+- 🏪 **Platform packs** — deterministic Shopify / WordPress / static HTML / SPA detection with platform checks (product schema, cart link, variant hints · PHP warnings, generator, permalinks · relative assets, favicon · SPA empty-HTML warning)
+- ♿ **Accessibility expansion** — WCAG mapping, inline contrast ratios, touch-target hints, placeholder-only labels, manual-review task list
+- 🧭 **Left navigation** — Projects · Audit · Findings · Reports · Journeys *(roadmap)* · Integrations *(roadmap)* · Settings; filter findings by keyword/category/severity/status
+- 🔒 **Deterministic mode** — full audit with **no AI key**, read-only GET browsing, nothing uploaded, no secrets in reports
+
+**Audit engine (v0.4–v0.6, still included)**
+- 🐞 Bugs, 🔎 technical SEO, ✨ GEO/AEO, 🔤 fonts, ⚡ performance, 📱 mobile, ♿ accessibility, 🛡️ security — 100+ automatic checks
+- 📍 Exact location + exact code snippet + measured evidence + why it matters + fix steps for every issue
+- 🌐 Multi-page same-host crawl, broken links/anchors/assets, redirect chains, robots/sitemap, schema required fields, host-variant consistency
+- 📄 Client-ready HTML / Markdown / JSON reports (JSON `schema_version: 2.0`, old keys kept)
+- 📬 **Contact Md inside the app + reports** — pre-filled Email / Call / WhatsApp
+
+## 🗺️ Blueprint roadmap — implemented vs planned (honest)
+
+Built from Md's product blueprint; full gap analysis:
+[docs/BLUEPRINT-GAP.md](docs/BLUEPRINT-GAP.md)
+
+| Phase | Status |
+|---|---|
+| 0 Inventory + gap table | ✅ Done (v0.7.0) |
+| 1 Reliable audit (projects, crawl, rules, evidence, findings UI) | ✅ Done |
+| 2 Breadth (responsive/a11y/SEO/performance + coverage) | ✅ Foundations done; browser-rendered checks partial |
+| 3 Continuous QA (rechecks, lifecycle, trends) | ✅ Recheck/lifecycle done · ⏳ scheduling + opt-in notifications planned |
+| 4 Application journeys (login/cart/visual baselines) | ⏳ Planned — needs test config/data; shown as roadmap in app, never faked |
+| 5 Platform modules (Shopify/WordPress/static) | ✅ Static packs done · ⏳ journey tests planned |
+| 6 Distribution (Win/Mac/Linux desktop) | ✅ Done since v0.4.0 |
+| 7 AI search insights + AI connectors (OpenAI/Anthropic/Gemini/Ollama) | ⏳ Planned optional — deterministic mode needs no key |
+| Search connectors (Search Console / PageSpeed field / Ahrefs) | ⏳ Planned optional — built-in crawler works without them |
+
 
 ## ⬇️ Download
 
@@ -131,7 +171,25 @@ Inside the app and every report, the **Email Md** button opens your mail app
 with the subject, your website, score and top 5 issues already filled in —
 just press send. Call and WhatsApp buttons work the same way.
 
-## 🆕 What's new in v0.6.0 — Deep Technical Detail + Contact
+## 🆕 What's new in v0.7.0 — Blueprint Workspace
+
+- **Projects, presets, history:** Quick/Standard/Deep/Custom, scope
+  preview, cancel; runs + findings saved in local SQLite
+- **Lifecycle + recheck:** fingerprint grouping; new / still present /
+  resolved (comparable recheck only) / intermittent / inconclusive;
+  changes-since-last-run in app and reports
+- **Rule registry + coverage:** rule IDs/versions, status/confidence/
+  expected/observed/reproduction steps; checked/passed/failed/skipped
+  counts — skipped never counted as passed
+- **Platform packs:** Shopify/WordPress/static/SPA detection + checks
+- **Accessibility:** WCAG mapping, contrast, touch targets, manual tasks
+- **Workspace UI:** left navigation, status filter, coverage card;
+  Journeys/Integrations honestly labelled roadmap
+- **Animated coding hero** (above): typing audit pipeline
+  Project → Crawl → Rules → Findings → Recheck → Resolved ✓
+- 73 offline tests (incl. seeded-defect fixture recheck)
+
+## 🕘 What's new in v0.6.0 — Deep Technical Detail + Contact
 
 - **Deep issue framework:** every issue is a structured record — id, page,
   exact element/selector, code snippet, measured evidence, why it matters,
@@ -153,7 +211,8 @@ just press send. Call and WhatsApp buttons work the same way.
 
 | Version | What changed | Download |
 |---|---|---|
-| **v0.6.0** | Deep technical detail + contact Md + new technical SEO checks + animated README | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.6.0) |
+| **v0.7.0** | Blueprint Workspace: projects, lifecycle/recheck, rule registry, coverage honesty, platform packs, animated coding hero | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.7.0) |
+| v0.6.0 | Deep technical detail + contact Md + new technical SEO checks + animated README | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.6.0) |
 | v0.5.0 | Liquid Glass UI (Flet/Flutter), glass HTML report | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.5.0) |
 | v0.4.0 | Desktop app (Windows/macOS/Linux), Fonts + Performance checks, 403/title fixes | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.4.0) |
 | v0.3.0 | Deep asset debugging, SEO/GEO/AEO, security headers | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.3.0) |
@@ -190,11 +249,11 @@ within the same major check set.
 ```bash
 git clone https://github.com/infy-z/ai-qa-agent.git
 cd ai-qa-agent
-python3 auditor.py https://your-website.com        # CLI, stdlib only
+python3 auditor.py https://your-website.com --preset Quick --project mysite  # CLI + history
 pip install -r requirements.txt                    # Flet (Liquid Glass UI)
 python3 desktop_app.py                             # desktop app
 python3 desktop_app.py --tkinter                   # classic UI, no deps
-python3 -m unittest discover -s tests -v           # 61 offline tests
+python3 -m unittest discover -s tests -v           # 73 offline tests
 pip install -r requirements-dev.txt
 flet pack desktop_app.py -n AI-QA-Agent -y         # build desktop binary
 ```
@@ -225,7 +284,7 @@ Contributions welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 <div align="center">
 
-**AI QA Agent v0.6.0** · Built by Md Zahid with Doom ·
+**AI QA Agent v0.7.0** · Built by Md Zahid with Doom ·
 📧 zahidmd248@gmail.com · 📞 +91 9315102817
 
 </div>

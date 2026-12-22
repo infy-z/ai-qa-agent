@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI QA Agent — Liquid Glass desktop UI (v0.6, Flet).
+AI QA Agent — Liquid Glass workspace UI (v0.7 Blueprint Workspace, Flet).
 
 Futuristic iOS-style frosted-glass interface built with Flet
 (https://github.com/flet-dev/flet, Apache-2.0). The audit engine lives
@@ -103,7 +103,7 @@ def fix_hint(issue):
 
 
 def filter_issues(issues, query="", category="All categories",
-                  severity="All severities"):
+                  severity="All severities", status="All statuses"):
     """Filter enriched issues by search text / category / severity."""
     q = (query or "").strip().lower()
     out = []
@@ -114,10 +114,14 @@ def filter_issues(issues, query="", category="All categories",
         if severity not in ("All severities", "", None) \
                 and i.get("severity") != severity.lower():
             continue
+        if status not in ("All statuses", "", None) \
+                and i.get("status") != status.lower():
+            continue
         if q:
             hay = " ".join(str(i.get(k, "")) for k in
                            ("id", "message", "category", "severity",
-                            "page_url", "code_snippet")).lower()
+                            "page_url", "code_snippet", "ruleId",
+                            "status", "fingerprint")).lower()
             loc = i.get("location") or {}
             hay += " " + " ".join(str(v) for v in loc.values()).lower()
             if q not in hay:
@@ -147,7 +151,8 @@ def main(page):
     page.window.min_width = 860
     page.window.min_height = 620
 
-    state = {"result": None, "running": False}
+    state = {"result": None, "running": False, "view": "Audit"}
+    cancel_event = threading.Event()
 
     # ------------------------------------------------------------ helpers
     def glass(content, padding=22, radius=28, expand=None, col=None):
@@ -190,6 +195,17 @@ def main(page):
         filled=True, fill_color=GLASS_STRONG, border_color=GLASS_BORDER,
         options=[ft.DropdownOption(key=label, text=label)
                  for label, _ in MAX_PAGES_CHOICES])
+    preset_dropdown = ft.Dropdown(
+        value="Standard", width=150, border_radius=999,
+        filled=True, fill_color=GLASS_STRONG, border_color=GLASS_BORDER,
+        options=[ft.DropdownOption(key=v, text=v) for v in
+                 ("Quick", "Standard", "Deep", "Custom")],
+        on_select=lambda e: update_scope())
+    scope_text = ft.Text("", size=12, color=MUTED)
+    cancel_button = ft.OutlinedButton(
+        "Cancel", icon=ft.Icons.CANCEL, visible=False,
+        style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=999)),
+        on_click=lambda e: cancel_event.set())
     run_button = ft.FilledButton(
         "Run Audit", icon=ft.Icons.PLAY_ARROW, height=54, width=170,
         bgcolor=ACCENT, color="#ffffff",
@@ -218,9 +234,10 @@ def main(page):
                         "fonts, speed, mobile & security at a glance.",
                         size=13, color=MUTED),
             ], spacing=2, expand=True),
-            chip(f"v{auditor.VERSION} · Deep Detail", ACCENT, "#e0e7ff"),
+            chip(f"v{auditor.VERSION} · Blueprint Workspace", ACCENT, "#e0e7ff"),
         ], vertical_alignment=ft.CrossAxisAlignment.CENTER, spacing=16),
-        ft.Row([url_field, pages_dropdown, run_button], spacing=12),
+        ft.Row([url_field, preset_dropdown, pages_dropdown, run_button, cancel_button], spacing=12),
+        scope_text,
         progress, status,
     ], spacing=16))
 
@@ -275,9 +292,20 @@ def main(page):
         if state["result"]:
             page.run_task(_export_async)
 
+    def update_scope():
+        max_pages = dict(MAX_PAGES_CHOICES).get(pages_dropdown.value, 10)
+        cancel_event.clear()
+        scope_text.value = (
+            f"Scope preview: {preset_dropdown.value} preset · homepage + "
+            f"up to {max_pages} inner page(s) · same-host crawl · "
+            "read-only (no login, no form submission) · deterministic "
+            "mode, no AI key needed")
+        page.update()
+
     def set_running(running, message=None, fraction=None):
         state["running"] = running
         run_button.disabled = running
+        cancel_button.visible = running
         progress.visible = running
         if fraction is not None:
             progress.value = max(0.0, min(1.0, fraction))
@@ -294,15 +322,22 @@ def main(page):
                                   "e.g. https://example.com")
             return
         max_pages = dict(MAX_PAGES_CHOICES).get(pages_dropdown.value, 10)
+        cancel_event.clear()
         open_button.disabled = export_button.disabled = True
         actions.visible = False
         set_running(True, f"Auditing {url} …", 0.02)
 
         def worker():
             try:
+                from urllib.parse import urlparse as _up
                 result = auditor.run_audit(
                     url, max_pages=max_pages,
                     out_dir=str(default_output_dir(url)),
+                    preset=preset_dropdown.value,
+                    project={"name": _up(url if "://" in url else
+                                         "https://" + url).netloc or url,
+                             "url": url},
+                    cancel_event=cancel_event,
                     progress_callback=lambda msg, frac: set_running(
                         True, msg, frac))
                 state["result"] = result
@@ -367,6 +402,18 @@ def main(page):
         if hint and not issue.get("fix_steps"):
             detail_controls.append(ft.Text(f"Fix: {hint}", size=12,
                                            color=MUTED))
+        if issue.get("ruleId"):
+            detail_controls.append(ft.Text(
+                f"Rule {issue['ruleId']} v{issue.get('ruleVersion','')} · "
+                f"Status: {issue.get('status','')} · Confidence: "
+                f"{issue.get('confidence','')}"
+                + (f" · WCAG {issue['wcag']}" if issue.get("wcag") else "")
+                + f" · Fingerprint {issue.get('fingerprint','')}",
+                size=12, color=MUTED, selectable=True))
+            detail_controls.append(ft.Text(
+                f"Expected: {issue.get('expected','')}", size=12, color=INK))
+            detail_controls.append(ft.Text(
+                f"Observed: {issue.get('observed','')}", size=12, color=INK))
         if issue.get("effort") or issue.get("impact"):
             detail_controls.append(ft.Text(
                 f"Effort: {issue.get('effort', '')} · Impact: "
@@ -516,7 +563,8 @@ def main(page):
         def render_cards():
             filtered = filter_issues(
                 result["issues"], search_field.value,
-                category_filter.value, severity_filter.value)
+                category_filter.value, severity_filter.value,
+                status_filter.value)
             grouped = {cat: [i for i in filtered
                              if i["category"] == cat]
                        for cat in auditor.CATEGORIES}
@@ -555,12 +603,52 @@ def main(page):
                       "Info")],
             on_select=lambda e: render_cards(),
             col={"xs": 6, "md": 3})
+        status_filter = ft.Dropdown(
+            value="All statuses", border_radius=999,
+            filled=True, fill_color=GLASS_STRONG,
+            border_color=GLASS_BORDER,
+            options=[ft.DropdownOption(key=v, text=v) for v in
+                     ("All statuses", "Confirmed", "Candidate",
+                      "Intermittent", "Inconclusive")],
+            on_select=lambda e: render_cards(),
+            col={"xs": 6, "md": 3})
         filters = glass(ft.ResponsiveRow(
-            [search_field, category_filter, severity_filter],
+            [search_field, category_filter, severity_filter,
+             status_filter],
             spacing=12, run_spacing=12), padding=16, radius=24)
         render_cards()
-        results.controls = [summary, filters, count_text, cards_row,
-                            contact_card(result)]
+        cov = result.get("coverage") or {}
+        ch = (result.get("changes") or {}).get("summary") or {}
+        plat = result.get("platform") or {}
+        workspace_card = glass(ft.Column([
+            ft.Text("Workspace · coverage & changes", size=18,
+                    weight=ft.FontWeight.BOLD, color=INK),
+            ft.Text(
+                f"Platform: {plat.get('platform','-')} "
+                f"({plat.get('confidence','')}) · "
+                f"Pages crawled: {cov.get('pages_crawled','?')} · "
+                f"Rendering: {cov.get('rendering','')} · "
+                f"Severe confirmed: "
+                f"{cov.get('severe_confirmed_failures',0)}",
+                size=12, color=MUTED),
+            ft.Text(
+                (f"Changes since last run — new {ch.get('new',0)}, "
+                 f"still present {ch.get('still_present',0)}, resolved "
+                 f"{ch.get('resolved',0)}, intermittent "
+                 f"{ch.get('intermittent',0)}, inconclusive "
+                 f"{ch.get('inconclusive',0)}"
+                 if ch else
+                 "First recorded run for this project — re-run later "
+                 "to see new / still-present / resolved changes."),
+                size=12, color=INK),
+            ft.Text(
+                "Skipped checks are listed in the report with reasons "
+                "and never counted as passed. Journeys, AI connectors "
+                "and Search Console are roadmap — deterministic mode "
+                "needs no AI key.", size=12, color=MUTED),
+        ], spacing=6), padding=18, radius=24)
+        results.controls = [summary, workspace_card, filters,
+                            count_text, cards_row, contact_card(result)]
         open_button.disabled = export_button.disabled = False
         actions.visible = True
         set_running(False,
@@ -579,15 +667,111 @@ def main(page):
         f"{auditor.CONTACT['pricing']}",
         size=12, color=MUTED, text_align=ft.TextAlign.CENTER,
         selectable=True)
-    content = ft.Column([header, results, actions, footer], spacing=18,
-                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-                        scroll=ft.ScrollMode.AUTO, expand=True)
+    audit_view = ft.Column([header, results, actions, footer], spacing=18,
+                           horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                           scroll=ft.ScrollMode.AUTO, expand=True)
+    view_host = ft.Container(content=audit_view, expand=True)
+
+    def simple_view(title, body_lines, extra=None):
+        controls = [ft.Text(title, size=26, weight=ft.FontWeight.BOLD,
+                            color=INK)]
+        controls += [ft.Text(t, size=13, color=MUTED) for t in body_lines]
+        if extra:
+            controls += extra
+        return ft.Column([glass(ft.Column(controls, spacing=10))],
+                         spacing=18, scroll=ft.ScrollMode.AUTO, expand=True)
+
+    def projects_view():
+        lines = []
+        try:
+            from ai_qa import Store
+            store = Store()
+            projects = store.list_projects()
+            store.close()
+            if not projects:
+                lines = ["No projects yet. Run an audit — a project is "
+                         "created automatically and every run is saved "
+                         "to local SQLite history."]
+            for pr in projects:
+                lines.append(
+                    f"{pr['name']} — {pr['url']} · preset "
+                    f"{pr.get('preset') or 'Standard'} · last score "
+                    f"{pr.get('last_score') if pr.get('last_score') is not None else '-'}"
+                    f" · open findings {pr.get('open_findings', 0)} · "
+                    f"last run {pr.get('last_run_at') or '-'}")
+        except Exception as e:
+            lines = [f"Workspace history unavailable ({type(e).__name__})."]
+        return simple_view("Projects", lines + [
+            "Recheck: open Audit, run the same site again — findings are "
+            "compared by fingerprint into new / still present / "
+            "resolved (only after a comparable recheck) / inconclusive."])
+
+    def settings_view():
+        c = contact_card_data(state.get("result"))
+        return simple_view("Settings", [
+            "Deterministic mode: ON — full audit with no AI key. "
+            "AI connectors (OpenAI/Anthropic/Gemini/Ollama) are roadmap; "
+            "credentials would go to the OS credential store, never logs.",
+            "Integrations: Google Search Console, PageSpeed field data "
+            "and Ahrefs are roadmap optional connectors — not connected.",
+            "Notifications: roadmap, opt-in only. Nothing is emailed "
+            "automatically.",
+            f"Contact Md: {c['email']} · {c['mobile']} · {c['pricing']}",
+            f"Workspace history: ~/AI-QA-Agent-Reports/workspace.db "
+            "(local SQLite, no secrets stored)."],
+            extra=[contact_card(state.get("result"))])
+
+    def show_view(name):
+        state["view"] = name
+        if name == "Projects":
+            view_host.content = projects_view()
+        elif name == "Settings":
+            view_host.content = settings_view()
+        elif name in ("Journeys", "Integrations"):
+            view_host.content = simple_view(name + " — roadmap", [
+                "Not available yet, and never marked as passed. "
+                "Journeys need reviewed steps + test data (Phase 4); "
+                "integrations need your own account/API access. "
+                "The deterministic audit works fully without them."])
+        elif name == "Reports":
+            view_host.content = simple_view("Reports", [
+                "HTML / Markdown / JSON reports save under "
+                "~/AI-QA-Agent-Reports/<domain>/ after each audit, "
+                "with coverage, changes, manual-review tasks and "
+                "Md's contact card.",
+                "Use Open Full Report / Export Report on the Audit "
+                "view after a run."])
+        else:  # Audit / Findings share the workbench
+            view_host.content = audit_view
+        page.update()
+
+    nav_items = [("Audit", "PLAY_ARROW"), ("Projects", "FOLDER"),
+                 ("Findings", "BUG_REPORT"), ("Reports", "DESCRIPTION"),
+                 ("Journeys", "ROUTE"), ("Integrations", "EXTENSION"),
+                 ("Settings", "SETTINGS")]
+    sidebar = glass(ft.Column(
+        [ft.Text("Workspace", size=16, weight=ft.FontWeight.BOLD,
+                 color=INK)] +
+        [ft.OutlinedButton(
+            name + (" (roadmap)" if name in ("Journeys", "Integrations")
+                    else ""),
+            icon=getattr(ft.Icons, icon),
+            style=ft.ButtonStyle(
+                shape=ft.RoundedRectangleBorder(radius=999)),
+            on_click=lambda e, n=name: show_view(n))
+         for name, icon in nav_items] +
+        [ft.Text("Deterministic mode\nNo AI key needed", size=11,
+                 color=MUTED)], spacing=10), padding=16, radius=24)
+    layout = ft.Row([ft.Container(content=sidebar, width=210),
+                     view_host], spacing=18, expand=True,
+                    vertical_alignment=ft.CrossAxisAlignment.START)
     page.add(ft.Stack([
         background,
-        ft.Container(content=content, expand=True,
-                     padding=ft.Padding(left=26, top=24, right=26,
-                                        bottom=24)),
+        ft.Container(content=layout, expand=True,
+                     padding=ft.Padding(left=22, top=22, right=22,
+                                        bottom=22)),
     ], expand=True))
+    update_scope()
     page.update()
 
 

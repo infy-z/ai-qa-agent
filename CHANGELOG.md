@@ -2,6 +2,41 @@
 
 All notable versions. Older versions stay downloadable from GitHub Releases/tags.
 
+## v0.7.0 — 2026-12-22
+Blueprint Workspace release (from Md's AI-QA-Product-Blueprint.md;
+gap analysis in docs/BLUEPRINT-GAP.md — Python/Flet retained per
+blueprint §3/§14, structure implemented as ai_qa/ modules):
+- **Projects + history:** SQLite workspace (~/AI-QA-Agent-Reports/
+  workspace.db) — projects, audit runs, findings, occurrences;
+  Quick/Standard/Deep/Custom presets, scope preview, cancel
+- **Finding lifecycle:** fingerprint (rule + route + element),
+  candidate/confirmed/intermittent/resolved/accepted/inconclusive;
+  resolved only after a comparable recheck, inconclusive when the
+  page was not comparable; changes-since-last-run summary
+- **Rule registry:** NAV/BUG/SEO/GEO/FONT/PERF/MOB/A11Y/SEC/PLAT
+  rule IDs + version, severity rationale, applicability; findings
+  carry status/confidence/expected/observed/reproduction steps/WCAG
+- **Coverage honesty:** per-category checked/passed/failed/skipped/
+  inconclusive; skipped checks listed with reasons and excluded from
+  denominators (never passed); browsers/viewports actually used;
+  severe confirmed failures shown independently
+- **Platform packs:** deterministic Shopify/WordPress/static/SPA
+  detection + static checks (product schema/cart/variant hints, PHP
+  warnings/generator/permalinks, relative assets/favicon, SPA
+  empty-HTML warning); journeys/cart/checkout = roadmap
+- **Accessibility expansion:** WCAG mapping, inline contrast ratio,
+  touch-target hints, placeholder-only labels, manual-review tasks
+- **Workspace UI:** left navigation Projects/Audit/Findings/Reports/
+  Journeys (roadmap)/Integrations (roadmap)/Settings, status filter,
+  coverage & changes card; deterministic mode, no AI key needed
+- **Reports:** project/run/coverage/changes/manual tasks/platform in
+  HTML/Markdown; JSON schema_version 2.0 (old keys kept)
+- **GitHub presentation:** animated coding hero (typing audit
+  pipeline + lifecycle), complete features list, blueprint roadmap
+  table (implemented vs planned, honestly), detailed release notes
+- 73 offline tests (61 + 12 blueprint workspace, incl. seeded-defect
+  fixture recheck)
+
 ## v0.6.0 — 2026-12-22
 Deep Technical Detail + Contact release:
 - **Deep issue framework:** every issue is now a structured record

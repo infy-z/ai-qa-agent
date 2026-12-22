@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-label="AI QA Agent — paste a URL, run audit, see score and exact code locations">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-label="AI QA Agent Blueprint Workspace — projects, audit pipeline, score, exact code locations, finding lifecycle">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#fff7ed"/>
@@ -27,6 +27,14 @@
       .step{animation:slide 9s ease-in-out infinite}
       .step2{animation-delay:3s}.step3{animation-delay:6s}
       .bar{transform-origin:left center;animation:grow 2.4s ease-out infinite alternate}
+      @keyframes type{0%{opacity:0}8%,92%{opacity:1}100%{opacity:0}}
+      @keyframes caret{0%,49%{opacity:1}50%,100%{opacity:0}}
+      @keyframes dashmove{to{stroke-dashoffset:-28}}
+      .code1{animation:type 8s ease-in-out infinite}
+      .code2{animation:type 8s ease-in-out infinite;animation-delay:1.2s;opacity:0}
+      .code3{animation:type 8s ease-in-out infinite;animation-delay:2.4s;opacity:0}
+      .caret{animation:caret 1s steps(1) infinite}
+      .pipe{stroke-dasharray:7 7;animation:dashmove 1.2s linear infinite}
     </style>
   </defs>
 
@@ -59,8 +67,15 @@
   <!-- Rotating steps -->
   <g class="step"><text x="58" y="322" class="card">1 · Paste a website address</text></g>
   <g class="step step2"><text x="58" y="322" class="card">2 · Press Run Audit — fully automatic</text></g>
-  <g class="step step3"><text x="58" y="322" class="card">3 · See score, exact code &amp; fix steps</text></g>
+  <g class="step step3"><text x="58" y="322" class="card">3 · Track findings → recheck → resolved ✓</text></g>
   <text x="58" y="360" class="small">Windows · macOS · Linux — no command line, no Python needed</text>
+  <!-- audit pipeline -->
+  <g font-family="-apple-system,'Segoe UI',sans-serif" font-size="13" font-weight="700" fill="#4f46e5">
+    <text x="58" y="402">Project</text><text x="150" y="402">→ Crawl</text>
+    <text x="232" y="402">→ Rules</text><text x="318" y="402">→ Findings</text>
+    <text x="428" y="402">→ Recheck</text><text x="532" y="402">→ Resolved ✓</text>
+  </g>
+  <line x1="58" y1="376" x2="640" y2="376" stroke="#4f46e5" stroke-width="2.5" class="pipe"/>
 
   <!-- Score ring card -->
   <g class="float2">
@@ -77,9 +92,10 @@
     <text x="940" y="148" class="card">🔎 Technical SEO</text>
     <text x="940" y="178" class="card">🔤 Fonts · ⚡ Speed</text>
     <rect x="800" y="232" width="314" height="104" rx="18" fill="#14213d"/>
-    <text x="820" y="262" class="mono">&lt;a href="#pricing"&gt;Pricing&lt;/a&gt;</text>
-    <text x="820" y="290" class="mono">✗ no element id="pricing"</text>
-    <text x="820" y="318" class="mono">✓ Fix: add id="pricing" to section</text>
+    <text x="820" y="256" class="mono code1">$ audit https://your-website.com</text>
+    <text x="820" y="280" class="mono code2">NAV-002 ✗ &lt;a href="#pricing"&gt; no id</text>
+    <text x="820" y="304" class="mono code3">✓ recheck passed → RESOLVED</text>
+    <rect x="820" y="314" width="9" height="16" fill="#22c55e" class="caret"/>
   </g>
 
   <!-- progress bar -->
