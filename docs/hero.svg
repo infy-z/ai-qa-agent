@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-label="AI QA Agent — paste a URL, run audit, see score and exact code locations">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff7ed"/>
+      <stop offset=".45" stop-color="#eef4ff"/>
+      <stop offset=".75" stop-color="#e0f2fe"/>
+      <stop offset="1" stop-color="#ede9fe"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#06b6d4"/>
+    </linearGradient>
+    <style>
+      .title{font:800 54px -apple-system,'Segoe UI',system-ui,sans-serif;fill:#14213d}
+      .sub{font:400 22px -apple-system,'Segoe UI',system-ui,sans-serif;fill:#5b6b8c}
+      .card{font:700 19px -apple-system,'Segoe UI',system-ui,sans-serif;fill:#14213d}
+      .small{font:400 15px -apple-system,'Segoe UI',system-ui,sans-serif;fill:#5b6b8c}
+      .mono{font:400 14px ui-monospace,Menlo,Consolas,monospace;fill:#e0f2fe}
+      .glass{fill:rgba(255,255,255,.62);stroke:rgba(255,255,255,.85);stroke-width:1.5}
+      @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+      @keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+      @keyframes slide{0%{transform:translateX(-14px);opacity:0}6%,27%{transform:translateX(0);opacity:1}33%,100%{transform:translateX(10px);opacity:0}}
+      @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+      .float{animation:float 5s ease-in-out infinite}
+      .float2{animation:float 6s ease-in-out infinite reverse}
+      .pulse{animation:pulse 1.8s ease-in-out infinite}
+      .step{animation:slide 9s ease-in-out infinite}
+      .step2{animation-delay:3s}.step3{animation-delay:6s}
+      .bar{transform-origin:left center;animation:grow 2.4s ease-out infinite alternate}
+    </style>
+  </defs>
+
+  <rect width="1200" height="420" rx="36" fill="url(#bg)"/>
+  <circle cx="1050" cy="60" r="150" fill="#c7d2fe" opacity=".45">
+    <animate attributeName="cy" values="60;84;60" dur="7s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="90" cy="380" r="120" fill="#bae6fd" opacity=".5">
+    <animate attributeName="cy" values="380;356;380" dur="8s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- Logo + title -->
+  <g class="float">
+    <rect x="56" y="52" width="72" height="72" rx="22" fill="url(#accent)"/>
+    <text x="92" y="102" text-anchor="middle" font-size="38">✨</text>
+  </g>
+  <text x="148" y="102" class="title">AI QA Agent</text>
+  <text x="58" y="152" class="sub">Audit any website like a QA engineer — bugs, technical SEO,</text>
+  <text x="58" y="184" class="sub">fonts &amp; performance, with the exact code location of every issue.</text>
+
+  <!-- URL pill + Run Audit -->
+  <g>
+    <rect x="56" y="212" width="470" height="58" rx="29" class="glass"/>
+    <text x="86" y="249" class="card">🌐 https://your-website.com</text>
+    <rect x="542" y="212" width="176" height="58" rx="29" fill="url(#accent)"/>
+    <text x="630" y="249" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="20" font-weight="700" fill="#ffffff">▶ Run Audit</text>
+    <circle cx="700" cy="226" r="6" fill="#22c55e" class="pulse"/>
+  </g>
+
+  <!-- Rotating steps -->
+  <g class="step"><text x="58" y="322" class="card">1 · Paste a website address</text></g>
+  <g class="step step2"><text x="58" y="322" class="card">2 · Press Run Audit — fully automatic</text></g>
+  <g class="step step3"><text x="58" y="322" class="card">3 · See score, exact code &amp; fix steps</text></g>
+  <text x="58" y="360" class="small">Windows · macOS · Linux — no command line, no Python needed</text>
+
+  <!-- Score ring card -->
+  <g class="float2">
+    <rect x="770" y="52" width="374" height="316" rx="30" class="glass"/>
+    <circle cx="862" cy="150" r="56" fill="none" stroke="#e2e8f0" stroke-width="13"/>
+    <circle cx="862" cy="150" r="56" fill="none" stroke="#d97706" stroke-width="13"
+            stroke-linecap="round" stroke-dasharray="352" stroke-dashoffset="352"
+            transform="rotate(-90 862 150)">
+      <animate attributeName="stroke-dashoffset" values="352;110;110;352" keyTimes="0;.35;.8;1" dur="6s" repeatCount="indefinite"/>
+    </circle>
+    <text x="862" y="152" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="40" font-weight="800" fill="#d97706">69</text>
+    <text x="862" y="178" text-anchor="middle" class="small">/ 100</text>
+    <text x="940" y="118" class="card">🐞 Bugs</text>
+    <text x="940" y="148" class="card">🔎 Technical SEO</text>
+    <text x="940" y="178" class="card">🔤 Fonts · ⚡ Speed</text>
+    <rect x="800" y="232" width="314" height="104" rx="18" fill="#14213d"/>
+    <text x="820" y="262" class="mono">&lt;a href="#pricing"&gt;Pricing&lt;/a&gt;</text>
+    <text x="820" y="290" class="mono">✗ no element id="pricing"</text>
+    <text x="820" y="318" class="mono">✓ Fix: add id="pricing" to section</text>
+  </g>
+
+  <!-- progress bar -->
+  <rect x="56" y="386" width="662" height="8" rx="4" fill="#dbeafe"/>
+  <rect x="56" y="386" width="662" height="8" rx="4" fill="url(#accent)" class="bar"/>
+</svg>

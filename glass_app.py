@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI QA Agent — Liquid Glass desktop UI (v0.5, Flet).
+AI QA Agent — Liquid Glass desktop UI (v0.6, Flet).
 
 Futuristic iOS-style frosted-glass interface built with Flet
 (https://github.com/flet-dev/flet, Apache-2.0). The audit engine lives
@@ -102,6 +102,39 @@ def fix_hint(issue):
     return ""
 
 
+def filter_issues(issues, query="", category="All categories",
+                  severity="All severities"):
+    """Filter enriched issues by search text / category / severity."""
+    q = (query or "").strip().lower()
+    out = []
+    for i in issues or []:
+        if category not in ("All categories", "", None) \
+                and i.get("category") != category:
+            continue
+        if severity not in ("All severities", "", None) \
+                and i.get("severity") != severity.lower():
+            continue
+        if q:
+            hay = " ".join(str(i.get(k, "")) for k in
+                           ("id", "message", "category", "severity",
+                            "page_url", "code_snippet")).lower()
+            loc = i.get("location") or {}
+            hay += " " + " ".join(str(v) for v in loc.values()).lower()
+            if q not in hay:
+                continue
+        out.append(i)
+    return out
+
+
+def contact_card_data(result=None):
+    """Contact links for UI (pre-filled when a result exists)."""
+    if result:
+        return result.get("contact") or auditor.contact_links(
+            result.get("final_url", ""), result.get("score"),
+            result.get("issues"))
+    return auditor.contact_links()
+
+
 def main(page):
     import flet as ft
 
@@ -185,7 +218,7 @@ def main(page):
                         "fonts, speed, mobile & security at a glance.",
                         size=13, color=MUTED),
             ], spacing=2, expand=True),
-            chip(f"v{auditor.VERSION} · Liquid Glass", ACCENT, "#e0e7ff"),
+            chip(f"v{auditor.VERSION} · Deep Detail", ACCENT, "#e0e7ff"),
         ], vertical_alignment=ft.CrossAxisAlignment.CENTER, spacing=16),
         ft.Row([url_field, pages_dropdown, run_button], spacing=12),
         progress, status,
@@ -212,7 +245,9 @@ def main(page):
             ft.Text("Your audit will appear here", size=20,
                     weight=ft.FontWeight.BOLD, color=INK),
             ft.Text("Score ring, category glass cards and every issue with "
-                    "a plain-English fix hint — all at a glance.",
+                    "exact code location and fix steps — all at a glance. "
+                    f"Need fixes? {auditor.CONTACT['email']} · "
+                    f"{auditor.CONTACT['mobile']}",
                     size=13, color=MUTED, text_align=ft.TextAlign.CENTER),
         ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=10),
             padding=36)
@@ -283,17 +318,80 @@ def main(page):
 
         threading.Thread(target=worker, daemon=True).start()
 
+    async def _copy_async(text):
+        try:
+            clipboard = ft.Clipboard()
+            page.services.append(clipboard)
+            page.update()
+            await clipboard.set(text)
+            status.value = "Issue detail copied to clipboard."
+        except Exception:
+            status.value = "Copy is not available in this window."
+        page.update()
+
     def issue_row(issue):
         fg, bg = SEVERITY_META.get(issue["severity"], SEVERITY_META["minor"])
         hint = fix_hint(issue)
-        controls = [ft.Row([chip(issue["severity"].upper(), fg, bg),
-                            ft.Text(issue["message"], size=13, color=INK,
-                                    expand=True)], spacing=10,
-                           vertical_alignment=ft.CrossAxisAlignment.START)]
-        if hint:
-            controls.append(ft.Text(f"Fix: {hint}", size=12, color=MUTED))
+        loc = issue.get("location") or {}
+        detail_controls = []
+        if issue.get("page_url"):
+            detail_controls.append(ft.Text(
+                f"Page: {issue['page_url']}", size=12, color=MUTED,
+                selectable=True))
+        where = " ".join(x for x in (loc.get("element"),
+                                     loc.get("selector")) if x)
+        if where or loc.get("value"):
+            detail_controls.append(ft.Text(
+                f"Exact location: {where} {loc.get('attribute', '')}="
+                f"{loc.get('value', '')}".strip(), size=12, color=INK,
+                selectable=True))
+        if issue.get("code_snippet"):
+            detail_controls.append(ft.Container(
+                content=ft.Text(issue["code_snippet"], size=12,
+                                color="#e0f2fe", selectable=True,
+                                font_family="monospace"),
+                bgcolor="#14213d", border_radius=14,
+                padding=ft.Padding.all(12)))
+        if issue.get("evidence"):
+            detail_controls.append(ft.Text(
+                "Evidence: " + ", ".join(
+                    f"{k}={v}" for k, v in issue["evidence"].items()),
+                size=12, color=MUTED, selectable=True))
+        if issue.get("why_it_matters"):
+            detail_controls.append(ft.Text(
+                f"Why it matters: {issue['why_it_matters']}", size=12,
+                color=INK))
+        for n, step in enumerate(issue.get("fix_steps") or [], 1):
+            detail_controls.append(ft.Text(f"Fix {n}: {step}", size=12,
+                                           color=INK))
+        if hint and not issue.get("fix_steps"):
+            detail_controls.append(ft.Text(f"Fix: {hint}", size=12,
+                                           color=MUTED))
+        if issue.get("effort") or issue.get("impact"):
+            detail_controls.append(ft.Text(
+                f"Effort: {issue.get('effort', '')} · Impact: "
+                f"{issue.get('impact', '')}", size=12, color=MUTED))
+        detail_controls.append(ft.OutlinedButton(
+            "Copy detail", icon=ft.Icons.CONTENT_COPY,
+            style=ft.ButtonStyle(
+                shape=ft.RoundedRectangleBorder(radius=999)),
+            on_click=lambda e, i=issue: page.run_task(
+                _copy_async, auditor.issue_detail_text(i))))
         return ft.Container(
-            content=ft.Column(controls, spacing=4),
+            content=ft.Column([
+                ft.Row([chip(issue["severity"].upper(), fg, bg),
+                        ft.Text(f"{issue.get('id', '')} "
+                                f"{issue['message']}", size=13,
+                                color=INK, expand=True, selectable=True)],
+                       spacing=10,
+                       vertical_alignment=ft.CrossAxisAlignment.START),
+                ft.ExpansionTile(
+                    title=ft.Text("Exact location, code & fix", size=12,
+                                  color=ACCENT,
+                                  weight=ft.FontWeight.BOLD),
+                    controls=detail_controls,
+                    controls_padding=ft.Padding.all(6)),
+            ], spacing=4),
             bgcolor="#8cffffff", border_radius=16,
             padding=ft.Padding(left=14, top=10, right=14, bottom=10))
 
@@ -327,6 +425,44 @@ def main(page):
                     key=lambda i: auditor._SEV_ORDER.get(i["severity"], 9))],
                 controls_padding=ft.Padding.all(6)))
         return card
+
+    def contact_card(result=None):
+        c = contact_card_data(result)
+        return glass(ft.Column([
+            ft.Text("Get these bugs fixed", size=22,
+                    weight=ft.FontWeight.BOLD, color=INK,
+                    text_align=ft.TextAlign.CENTER),
+            ft.Text(f"{c['name']} — {c['role']}", size=14, color=INK,
+                    text_align=ft.TextAlign.CENTER),
+            ft.Text(f"{c['email']} · {c['mobile']}", size=13,
+                    color=MUTED, text_align=ft.TextAlign.CENTER,
+                    selectable=True),
+            ft.Text(c["pricing"], size=13, color=MUTED,
+                    text_align=ft.TextAlign.CENTER),
+            ft.Row([
+                ft.FilledButton(
+                    "Email Md", icon=ft.Icons.EMAIL, bgcolor=ACCENT,
+                    color="#ffffff",
+                    style=ft.ButtonStyle(
+                        shape=ft.RoundedRectangleBorder(radius=999)),
+                    on_click=lambda e: webbrowser.open(c["mailto"])),
+                ft.OutlinedButton(
+                    f"Call {c['mobile']}", icon=ft.Icons.CALL,
+                    style=ft.ButtonStyle(
+                        shape=ft.RoundedRectangleBorder(radius=999)),
+                    on_click=lambda e: webbrowser.open(c["tel"])),
+                ft.FilledButton(
+                    "WhatsApp", icon=ft.Icons.CHAT, bgcolor="#16a34a",
+                    color="#ffffff",
+                    style=ft.ButtonStyle(
+                        shape=ft.RoundedRectangleBorder(radius=999)),
+                    on_click=lambda e: webbrowser.open(
+                        c["whatsapp_url"])),
+            ], spacing=12, alignment=ft.MainAxisAlignment.CENTER,
+                wrap=True),
+        ], spacing=8,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+            padding=24)
 
     def show_result(result):
         score = result["score"]
@@ -374,11 +510,57 @@ def main(page):
                         f"forms", size=12, color=MUTED),
             ], spacing=8, expand=True),
         ], spacing=24, vertical_alignment=ft.CrossAxisAlignment.CENTER))
-        cards = ft.ResponsiveRow(
-            [category_card(cat, by_cat.get(cat) or [])
+        count_text = ft.Text("", size=12, color=MUTED)
+        cards_row = ft.ResponsiveRow([], spacing=16, run_spacing=16)
+
+        def render_cards():
+            filtered = filter_issues(
+                result["issues"], search_field.value,
+                category_filter.value, severity_filter.value)
+            grouped = {cat: [i for i in filtered
+                             if i["category"] == cat]
+                       for cat in auditor.CATEGORIES}
+            count_text.value = (
+                f"Showing {len(filtered)} of {len(result['issues'])} "
+                "issue(s) — expand any issue for exact location, "
+                "code & fix.")
+            cards_row.controls = [
+                category_card(cat, grouped.get(cat) or [])
+                for cat in auditor.CATEGORIES]
+            page.update()
+
+        search_field = ft.TextField(
+            hint_text="Search issues (code, URL, keyword)…",
+            prefix_icon=ft.Icons.SEARCH, border_radius=999,
+            filled=True, fill_color=GLASS_STRONG,
+            border_color=GLASS_BORDER,
+            on_change=lambda e: render_cards(),
+            col={"xs": 12, "md": 6})
+        category_filter = ft.Dropdown(
+            value="All categories", border_radius=999,
+            filled=True, fill_color=GLASS_STRONG,
+            border_color=GLASS_BORDER,
+            options=[ft.DropdownOption(key="All categories",
+                                       text="All categories")] +
+            [ft.DropdownOption(key=cat, text=cat)
              for cat in auditor.CATEGORIES],
-            spacing=16, run_spacing=16)
-        results.controls = [summary, cards]
+            on_select=lambda e: render_cards(),
+            col={"xs": 6, "md": 3})
+        severity_filter = ft.Dropdown(
+            value="All severities", border_radius=999,
+            filled=True, fill_color=GLASS_STRONG,
+            border_color=GLASS_BORDER,
+            options=[ft.DropdownOption(key=v, text=v) for v in
+                     ("All severities", "Critical", "Major", "Minor",
+                      "Info")],
+            on_select=lambda e: render_cards(),
+            col={"xs": 6, "md": 3})
+        filters = glass(ft.ResponsiveRow(
+            [search_field, category_filter, severity_filter],
+            spacing=12, run_spacing=12), padding=16, radius=24)
+        render_cards()
+        results.controls = [summary, filters, count_text, cards_row,
+                            contact_card(result)]
         open_button.disabled = export_button.disabled = False
         actions.visible = True
         set_running(False,
@@ -391,7 +573,13 @@ def main(page):
         gradient=ft.LinearGradient(
             begin=ft.Alignment(-1, -1), end=ft.Alignment(1, 1),
             colors=["#fff7ed", "#eef4ff", "#e0f2fe", "#ede9fe"]))
-    content = ft.Column([header, results, actions], spacing=18,
+    footer = ft.Text(
+        f"Built by {auditor.CONTACT['name']} · "
+        f"{auditor.CONTACT['email']} · {auditor.CONTACT['mobile']} · "
+        f"{auditor.CONTACT['pricing']}",
+        size=12, color=MUTED, text_align=ft.TextAlign.CENTER,
+        selectable=True)
+    content = ft.Column([header, results, actions, footer], spacing=18,
                         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                         scroll=ft.ScrollMode.AUTO, expand=True)
     page.add(ft.Stack([

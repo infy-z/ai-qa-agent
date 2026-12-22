@@ -1,148 +1,231 @@
-# AI QA Agent — v0.5
+<div align="center">
 
-**Pitch:** Point it at any website. It tests the site like a QA engineer and
-produces a client-ready report with a health score, broken links, form and
-accessibility issues, JavaScript console errors, and a screenshot.
+<img src="docs/hero.svg" alt="AI QA Agent — paste a URL, run audit, see score and exact code locations" width="100%">
 
-Built by Md Zahid (QA automation + AI evaluation) with Doom.
+# ✨ AI QA Agent
 
-## Desktop app (v0.5, Liquid Glass UI) — no command line, no Python needed
+**Audit any website like a QA engineer — bugs, technical SEO, fonts & performance,
+with the exact code location of every issue. Free desktop app, no command line.**
 
-A futuristic iOS-style frosted-glass interface built with
-[Flet](https://github.com/flet-dev/flet) (Apache-2.0): translucent blurred
-cards over a soft gradient, a big score ring, and category glass cards
-(Bugs, SEO, GEO/AEO, Fonts, Performance, Mobile, Accessibility, Security)
-you can expand for issues with plain-English fix hints. The HTML report
-uses the same glass design.
+[![Version](https://img.shields.io/badge/version-v0.6.0-4f46e5)](https://github.com/infy-z/ai-qa-agent/releases)
+[![Download](https://img.shields.io/badge/download-Windows%20%7C%20macOS%20%7C%20Linux-16a34a)](https://github.com/infy-z/ai-qa-agent/releases/latest)
+[![Licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.9%2B-3776ab)](https://www.python.org/)
+[![UI: Flet](https://img.shields.io/badge/UI-Flet%20(Liquid%20Glass)-06b6d4)](https://github.com/flet-dev/flet)
 
-Download for your system from the
-[latest GitHub Release](https://github.com/infy-z/ai-qa-agent/releases/latest):
+Built by **Md Zahid** (QA automation + AI evaluation) with Doom.
 
-1. **Windows:** download `AI-QA-Agent-Windows.exe`, double-click to run.
-   If Windows SmartScreen warns (the app is unsigned), click
-   **More info → Run anyway**.
-2. **macOS:** download `AI-QA-Agent-macOS.zip`, unzip, open
-   `AI-QA-Agent.app`. If Gatekeeper blocks it (unsigned), go to
-   **System Settings → Privacy & Security → Open Anyway**.
-3. **Linux:** download `AI-QA-Agent-Linux`, then
-   `chmod +x AI-QA-Agent-Linux` and run it.
+</div>
 
-Then: paste a website address, press **Run Audit**, and read the score and
-issues (Bugs, SEO, Fonts, Performance, Mobile, Accessibility, Security,
-GEO/AEO) in the window. **Open Full Report** shows the full HTML report;
-**Save / Export Report** copies HTML/Markdown/JSON wherever you choose.
-Reports are saved under `~/AI-QA-Agent-Reports/`.
+---
 
-Run the desktop app from source instead:
+## 🚀 What it does — at a glance
 
-```bash
-pip install -r requirements.txt     # Flet, for the Liquid Glass UI
-python3 desktop_app.py              # Liquid Glass UI (default)
-python3 desktop_app.py --tkinter    # classic UI, no dependencies
-python3 desktop_app.py --self-test  # offline engine check
+Point it at any website. It crawls the homepage + inner pages, runs **100+ automatic
+checks**, and shows a **health score /100** with category glass cards
+(🐞 Bugs · 🔎 SEO · ✨ GEO/AEO · 🔤 Fonts · ⚡ Performance · 📱 Mobile ·
+♿ Accessibility · 🛡️ Security).
+
+Every single issue opens to **deep technical detail**:
+
+- 📍 **Exact location** — page URL, element, selector, attribute and value
+- 💻 **The exact code** — the offending HTML/CSS/JS snippet, highlighted
+- 🧾 **Evidence** — measured status codes, sizes, lengths, counts, headers
+- ❓ **Why it matters** — plain-English + technical SEO impact
+- 🛠️ **Fix steps** — exactly what to change, with effort/impact rating
+
+Then export a client-ready **HTML / Markdown / JSON** report — or press
+**Email Md / Call / WhatsApp** inside the app and get the bugs fixed for you.
+
+## ⬇️ Download
+
+| Your system | File | How to run |
+|---|---|---|
+| 🪟 **Windows** | `AI-QA-Agent-Windows.exe` | Double-click. SmartScreen warning? **More info → Run anyway** (app is unsigned) |
+| 🍎 **macOS** | `AI-QA-Agent-macOS.zip` | Unzip, open `AI-QA-Agent.app`. Blocked? **System Settings → Privacy & Security → Open Anyway** |
+| 🐧 **Linux** | `AI-QA-Agent-Linux` | `chmod +x AI-QA-Agent-Linux` then run it |
+
+👉 **[Download the latest release](https://github.com/infy-z/ai-qa-agent/releases/latest)**
+· All versions stay downloadable: [Releases](https://github.com/infy-z/ai-qa-agent/releases)
+
+> The app is ~108 MB because the futuristic Liquid Glass (Flutter) engine travels
+> inside it. No Python, no command line, no signup needed.
+
+## ▶️ How to use — 3 steps
+
+1. **Paste** a website address (e.g. `https://your-website.com`)
+2. **Press Run Audit** — fully automatic, progress shown live
+3. **Read** the score ring and category cards; expand any issue for exact
+   location, code & fix. Search/filter by keyword, category or severity.
+   **Open Full Report** or **Export Report** (HTML/Markdown/JSON) anytime.
+   Reports save under `~/AI-QA-Agent-Reports/<domain>/`.
+
+## 🔍 What it checks
+
+### 🐞 Bugs — every detail, exact code
+Broken links & assets (URL, HTTP status, anchor text, page) · broken anchors
+(`href="#pricing"` with no matching `id`) · mixed content · duplicate IDs ·
+missing `lang`/charset · form problems (no submit, unlabelled inputs,
+password over HTTP) · inline JS syntax errors · unbalanced CSS braces ·
+console errors + screenshot (with Playwright) · bot-protected/login 403s
+reported as *info*, never false "broken".
+
+### 🔎 Technical SEO — in depth
+Title/meta per page (actual text + length, duplicates with page lists) ·
+canonical mismatch/self-reference · robots meta `noindex`/`nofollow` per page ·
+robots.txt directives parsed per crawler group (blocking rules, missing
+Sitemap line) · sitemap.xml URL count + sampled URL status · redirect chains
+(exact hop-by-hop) · www/non-www + http→https consistency · URL structure
+(length, underscores, uppercase, parameters) · heading outline & order skips ·
+internal-link depth, orphan pages, trailing-slash duplicates · generic anchor
+text ("click here") · image filenames/alt/dimensions · Open Graph/Twitter ·
+hreflang completeness · favicon.
+
+### ✨ GEO / AEO — AI-search readiness
+JSON-LD parsing + **required-field validation** (Organization, Product,
+FAQPage, BreadcrumbList, Article…) with the exact missing field ·
+entity/FAQ schema presence · question-style headings · `llms.txt`.
+
+### 🔤 Fonts · ⚡ Performance · 📱 Mobile · ♿ Accessibility · 🛡️ Security
+Font services, `font-display`/FOIT risk, families/weights, woff2 vs ttf/otf,
+large font files, preload · sampled page weight, request count, oversized
+images, render-blocking CSS/JS (exact tags), gzip/Brotli, cache headers,
+TTFB/load time per page, large DOM, unminified assets · viewport, fixed
+widths with the exact inline style, tiny fonts, `@media` queries, pinch-zoom ·
+alt text, labels, empty buttons/links, H1 structure · HTTPS, HSTS/CSP/
+X-Content-Type-Options with the recommended header value.
+
+> Static HTTP/HTML audit: it flags speed/font risks precisely but does not
+> measure Core Web Vitals (LCP/CLS/INP need real-browser/field data —
+> use PageSpeed Insights alongside). Location = page + element + code
+> snippet; a static audit cannot know your server's source line numbers.
+
+## 🧾 Sample issue detail
+
+```text
+[QA-014] MINOR · Bugs — Broken anchor #pricing - no element with id="pricing" on this page
+Page: https://your-website.com/
+Exact location: a a[href="#pricing"] href=#pricing
+Code: <a href="#pricing">Pricing</a>
+Why it matters: The in-page jump link points at an id that does not exist,
+so clicking it does nothing.
+Fix 1: Add id="pricing" to the target section, or change the href to an existing id.
+Effort: Low · Impact: Medium
 ```
 
-Build the desktop binaries yourself (on each OS):
+## 📬 Get these bugs fixed — contact Md
 
-```bash
-pip install -r requirements-dev.txt
-flet pack desktop_app.py -n AI-QA-Agent -y   # -> dist/AI-QA-Agent(.exe)
-```
+<div align="center">
 
-Windows/macOS/Linux binaries for each release are built automatically by
-GitHub Actions (`.github/workflows/build-desktop.yml`) and attached to the
-GitHub Release. Design/packaging research: [DESKTOP-RESEARCH.md](DESKTOP-RESEARCH.md).
+### Md Zahid — AI QA & Technical SEO
 
-## Quick start — command line (free, no signup)
+📧 **[zahidmd248@gmail.com](mailto:zahidmd248@gmail.com)** ·
+📞 **[+91 9315102817](tel:+919315102817)** ·
+💬 **[WhatsApp](https://wa.me/919315102817)**
+
+**Done-for-you audit/fix from ₹4,999 · Monitoring ₹2,999/month**
+
+</div>
+
+Inside the app and every report, the **Email Md** button opens your mail app
+with the subject, your website, score and top 5 issues already filled in —
+just press send. Call and WhatsApp buttons work the same way.
+
+## 🆕 What's new in v0.6.0 — Deep Technical Detail + Contact
+
+- **Deep issue framework:** every issue is a structured record — id, page,
+  exact element/selector, code snippet, measured evidence, why it matters,
+  step-by-step fix, effort/impact (app, HTML, Markdown and JSON; old JSON
+  keys kept for compatibility)
+- **New technical SEO checks:** canonical mismatch, per-page
+  noindex/nofollow, robots.txt group-aware directive parsing, sitemap
+  sampling, redirect chains, host-variant consistency, URL structure,
+  generic anchor text, schema required fields, crawl depth/orphans,
+  trailing-slash duplicates
+- **Contact everywhere:** "Get these bugs fixed" card in the app + reports
+  with pre-filled Email/Call/WhatsApp; contact footer on the home screen
+- **Search & filter** issues by keyword, category and severity; copy any
+  issue's full detail with one click
+- **Animated README hero** (above) and detailed release notes
+- 61 offline unit tests
+
+## 🕘 Version history
+
+| Version | What changed | Download |
+|---|---|---|
+| **v0.6.0** | Deep technical detail + contact Md + new technical SEO checks + animated README | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.6.0) |
+| v0.5.0 | Liquid Glass UI (Flet/Flutter), glass HTML report | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.5.0) |
+| v0.4.0 | Desktop app (Windows/macOS/Linux), Fonts + Performance checks, 403/title fixes | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.4.0) |
+| v0.3.0 | Deep asset debugging, SEO/GEO/AEO, security headers | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.3.0) |
+| v0.2.0 | Multi-page crawl, mobile checks | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.2.0) |
+| v0.1.0 | First MVP: homepage audit, health score, reports | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.1.0) |
+
+Full details: [CHANGELOG.md](CHANGELOG.md). Every improvement ships as a new
+versioned release; old releases stay downloadable forever.
+
+## ❓ FAQ
+
+**Windows says "Windows protected your PC"?**
+The app is unsigned (no paid code-signing certificate yet). Click
+**More info → Run anyway**. Same on macOS: **Privacy & Security → Open Anyway**.
+
+**Why is the download ~108 MB?**
+The Liquid Glass interface uses the Flutter engine, bundled inside the app so
+it runs anywhere with zero installation. The classic Tkinter UI
+(`--tkinter`) and CLI remain dependency-free.
+
+**Does it need my password / signup?**
+No. It only reads public web pages, like a browser. Nothing is uploaded.
+
+**Can it fix the bugs for me?**
+The app finds and explains every issue with exact code locations. For
+done-for-you fixing, contact Md (above) — audit/fix from ₹4,999.
+
+**Scores changed between versions?**
+Scoring was recalibrated in v0.4 for the larger check set; compare scores
+within the same major check set.
+
+## 💻 For developers
 
 ```bash
 git clone https://github.com/infy-z/ai-qa-agent.git
 cd ai-qa-agent
-python3 auditor.py https://your-website.com
+python3 auditor.py https://your-website.com        # CLI, stdlib only
+pip install -r requirements.txt                    # Flet (Liquid Glass UI)
+python3 desktop_app.py                             # desktop app
+python3 desktop_app.py --tkinter                   # classic UI, no deps
+python3 -m unittest discover -s tests -v           # 61 offline tests
+pip install -r requirements-dev.txt
+flet pack desktop_app.py -n AI-QA-Agent -y         # build desktop binary
 ```
 
-No dependencies needed for the core audit — just Python 3.9+.
-Customize it freely: add your own checks in `auditor.py`, change the
-scoring weights, or restyle the HTML report. It's MIT licensed.
+Optional console-error/screenshot checks: `pip install playwright &&
+playwright install chromium`. Engine is importable:
+`run_audit(url, max_pages=10, progress_callback=...)` returns structured
+issues with full deep detail + a `contact` object.
 
-## Run it
+## 🛠️ Tech stack
 
-```bash
-python3 auditor.py https://example.com --max-pages 10 --max-links 25
-# -> reports/example.com/report.html  (open in browser)
-# -> reports/example.com/report.md    (send to client)
-# -> reports/example.com/report.json  (for integrations)
-```
+Python 3 · [Flet](https://github.com/flet-dev/flet) 1.1.4 (Apache-2.0,
+Flutter rendering) for the Liquid Glass UI · PyInstaller packaging ·
+GitHub Actions Windows/macOS/Linux builds · stdlib-only audit engine ·
+optional Playwright. Design/packaging research:
+[DESKTOP-RESEARCH.md](DESKTOP-RESEARCH.md).
 
-Optional, for console errors + screenshot:
+## 💼 Business model (service-first, then product)
 
-```bash
-python3 -m venv .venv && .venv/bin/pip install playwright
-.venv/bin/playwright install chromium
-.venv/bin/python auditor.py https://example.com
-```
-
-Without Playwright it still runs all HTTP/HTML checks (graceful fallback).
-
-## What it checks (v0.4 engine, unchanged in v0.5)
-
-- **Fonts:** Google Fonts/Adobe/Bunny/Font Awesome detection, missing
-  `font-display: swap` (invisible-text/FOIT risk), too many families/weights,
-  ttf/otf/eot instead of woff2, large font files, missing font preload
-- **Performance (speed):** sampled page weight, request count, oversized
-  images, images without dimensions/lazy-loading, render-blocking CSS/JS,
-  gzip compression, cache headers, TTFB/load time per page, large DOM,
-  unminified large JS/CSS
-- **Bugs:** broken anchors, mixed content (http assets on https), duplicate
-  IDs, missing lang/charset; bot-protected/login 403s (Shopify, Cloudflare)
-  are reported as info, not broken links
-- **SEO additions:** duplicate title/meta across pages, heading-order skips,
-  internal-link counts / orphan hints, generic image filenames
-- Plus everything from v0.3 below. Note: this is a static HTTP/HTML audit —
-  it flags speed/font risks but does not measure Core Web Vitals
-  (LCP/CLS/INP need a real browser/field data; use PageSpeed Insights too).
-  Scores were recalibrated in v0.4 and are not directly comparable with v0.3.
-
-### Carried over from v0.3
-
-- Availability, HTTPS, HTML load time, title, meta description
-- Broken links (sampled, configurable with `--max-links`)
-- Images missing alt text, links/buttons with no text
-- Forms: no submit button, unlabelled inputs, password over HTTP
-- Heading structure (H1 missing/multiple)
-- JS console errors + full-page screenshot (with Playwright)
-- **Multi-page crawl:** same-domain pages (`--max-pages`, default 10) — status,
-  load time, title, H1, viewport, alt text per page
-- **Mobile checks:** viewport meta, width=device-width, pinch-zoom blocking,
-  fixed widths >480px (horizontal scroll risk), fonts under 12px,
-  @media queries present in CSS
-
-## Business model (service-first, then product)
-
-1. **Paid audit:** ₹4,999–₹14,999 per site, report in 48 hours.
-2. **Monthly monitoring:** ₹2,999–₹9,999/month per site, weekly audits + alerts.
+1. **Paid audit/fix:** ₹4,999+ per site — contact Md above.
+2. **Monthly monitoring:** ₹2,999/month per site, weekly audits + alerts.
 3. **SaaS:** self-serve dashboard once 10+ paying clients ask for it.
 
-- **Deep asset debugging (v0.3):** broken JS/CSS/image assets, inline JS
-  syntax errors, CSS brace balance, invalid JSON-LD
-- **SEO:** canonical, Open Graph/Twitter, title/meta lengths, robots.txt,
-  sitemap.xml, noindex detection
-- **GEO/AEO:** structured-data types, FAQPage schema, llms.txt,
-  question-style headings — readiness for Google AI Overviews & ChatGPT
-- **Security headers:** HSTS, CSP, X-Content-Type-Options
-
-## Versions
-
-Every release is tagged (`v0.1.0`, …, `v0.5.0`, …) — download any older
-version from GitHub Releases. See [CHANGELOG.md](CHANGELOG.md).
-
-## Roadmap
-
-- v0.6: scheduled runs, email/Slack alerts, client dashboard
-- AI-written bug explanations + fix suggestions (LLM)
-- Login-flow and checkout-flow testing, visual regression, API checks (v1.0)
-
-## License
+## 📄 Licence
 
 MIT — free to use, modify, and share. See [LICENSE](LICENSE).
 Contributions welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+<div align="center">
+
+**AI QA Agent v0.6.0** · Built by Md Zahid with Doom ·
+📧 zahidmd248@gmail.com · 📞 +91 9315102817
+
+</div>

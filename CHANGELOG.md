@@ -2,6 +2,39 @@
 
 All notable versions. Older versions stay downloadable from GitHub Releases/tags.
 
+## v0.6.0 — 2026-12-22
+Deep Technical Detail + Contact release:
+- **Deep issue framework:** every issue is now a structured record
+  (id `QA-001`…, severity, category, title, page URL, exact location
+  {element, selector, attribute, value}, code snippet of the offending
+  HTML/CSS/JS, measured evidence, why it matters, step-by-step fix,
+  effort/impact) in the app, HTML report (expandable detail blocks),
+  Markdown report and JSON (`contact` object added; old
+  severity/category/message keys kept for compatibility)
+- **New technical SEO checks:** canonical mismatch/self-reference,
+  per-page robots noindex/nofollow, robots.txt group-aware directive
+  parsing (blocking Disallow rules, missing Sitemap line), sitemap.xml
+  URL count + sampled URL status, redirect chains (hop-by-hop),
+  www/non-www + http→https host consistency, URL structure (length,
+  underscores, uppercase, parameters), generic anchor text, structured
+  data required-field validation (Organization/Product/FAQPage/
+  BreadcrumbList/Article…), crawl depth + orphan hints, trailing-slash
+  duplicate URLs, hreflang x-default
+- **Contact Md in the app + every report:** "Get these bugs fixed"
+  glass card — Md Zahid, AI QA & Technical SEO,
+  zahidmd248@gmail.com, +91 9315102817 — with Email (mailto pre-filled
+  with site, score, top 5 issues), Call (tel:) and WhatsApp (wa.me)
+  buttons; pricing audit/fix from ₹4,999, monitoring ₹2,999/month;
+  contact footer on the home screen
+- **Search & filter** issues by keyword/category/severity in the glass
+  UI; copy any issue's full detail to clipboard
+- **Animated README hero** (`docs/hero.svg`, CSS/SMIL animation),
+  badges, download table, sample issue detail, version history, FAQ;
+  detailed release notes as standing repo style
+- Parser now records exact element snippets (links, images, forms,
+  headings, meta, ids, inline styles) for precise locations
+- 61 offline unit tests (48 + 13 deep-detail/contact/filter)
+
 ## v0.5.0 — 2026-12-22
 Liquid Glass UI release:
 - **New desktop UI** (`glass_app.py`, built with
