@@ -1,0 +1,129 @@
+name: Build Desktop App
+
+# Builds the AI QA Agent desktop app for Windows, macOS and Linux.
+# - Manual run: Actions tab -> "Build Desktop App" -> Run workflow
+#   (binaries are attached to the run as downloadable artifacts).
+# - Tag push (v*): binaries are also attached to the GitHub Release
+#   for that tag, so every version stays downloadable.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: write  # needed to attach binaries to the Release on tag push
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: AI-QA-Agent-Windows
+          - os: macos-latest
+            artifact: AI-QA-Agent-macOS
+          - os: ubuntu-latest
+            artifact: AI-QA-Agent-Linux
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run unit tests (offline)
+        run: python -m unittest discover -s tests -v
+
+      - name: Desktop self-test (offline, no GUI)
+        run: python desktop_app.py --self-test
+
+      - name: Build one-file app with PyInstaller
+        run: pyinstaller ai-qa-agent.spec
+
+      - name: Package binary with a clear name
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          case "${{ runner.os }}" in
+            Windows)
+              cp "dist/AI-QA-Agent.exe" "release-assets/AI-QA-Agent-Windows.exe"
+              ;;
+            macOS)
+              if [ -d "dist/AI-QA-Agent.app" ]; then
+                ditto -c -k --keepParent "dist/AI-QA-Agent.app" \
+                  "release-assets/AI-QA-Agent-macOS.zip"
+              else
+                tar -czf "release-assets/AI-QA-Agent-macOS.tar.gz" \
+                  -C dist AI-QA-Agent
+              fi
+              ;;
+            Linux)
+              cp "dist/AI-QA-Agent" "release-assets/AI-QA-Agent-Linux"
+              chmod +x "release-assets/AI-QA-Agent-Linux"
+              ;;
+          esac
+          ls -la release-assets
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: release-assets/*
+          if-no-files-found: error
+
+      - name: Attach binary to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, 'v0.4.0')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.4.0' }}
+          name: AI QA Agent v0.4.0 — Desktop App
+          body: |
+            ## AI QA Agent v0.4.0 — Desktop App
+
+            No command line, no Python needed. Download for your system below,
+            paste a website address, press **Run Audit**, and read the score and
+            issues in the window.
+
+            - **Windows:** `AI-QA-Agent-Windows.exe` — double-click to run.
+              If Windows SmartScreen warns (app is unsigned): **More info → Run anyway**.
+            - **macOS:** `AI-QA-Agent-macOS.zip` — unzip, then open
+              `AI-QA-Agent.app`. If Gatekeeper blocks it (app is unsigned):
+              **System Settings → Privacy & Security → Open Anyway**.
+            - **Linux:** `AI-QA-Agent-Linux` — `chmod +x AI-QA-Agent-Linux`, then run it.
+
+            ### New in v0.4.0
+            - Desktop app: one-click audit, progress, score + issues grouped by
+              category (Bugs, SEO, Fonts, Performance, Mobile, Accessibility,
+              Security, GEO/AEO), open/export HTML/Markdown/JSON reports
+            - Fonts checks: font-display/FOIT risk, families/weights, woff2 vs
+              ttf/otf, large font files, preload
+            - Performance checks: page weight, requests, oversized images,
+              render-blocking CSS/JS, compression, cache headers, TTFB, large DOM
+            - Bug checks: broken anchors, mixed content, duplicate IDs,
+              missing lang/charset
+            - SEO checks: duplicate title/meta, heading-order skips, internal
+              links/orphans, generic image filenames
+            - Fix: bot-protected/login 403s (e.g. Shopify, Cloudflare) are info,
+              not broken links
+            - Fix: title extraction false positive
+            - Scoring recalibrated; scores are not directly comparable with v0.3
+            - 42 offline unit tests
+
+            Full details: CHANGELOG.md. Older versions stay downloadable below.
+          files: release-assets/*
+          fail_on_unmatched_files: true
