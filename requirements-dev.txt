@@ -1,0 +1,4 @@
+# Build-only dependencies (desktop app packaging).
+# Runtime needs nothing beyond Python 3.9+ stdlib (see requirements.txt
+# for the optional Playwright extra used by the CLI).
+pyinstaller>=6.0

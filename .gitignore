@@ -4,6 +4,11 @@ __pycache__/
 reports/
 .DS_Store
 
+# Desktop app build outputs (PyInstaller)
+build/
+dist/
+.pytest_cache/
+
 # Private business files - never publish
 PITCH-TARGETS.md
 PITCHES-TOP5.md

@@ -1,4 +1,4 @@
-# AI QA Agent — v0.3
+# AI QA Agent — v0.4
 
 **Pitch:** Point it at any website. It tests the site like a QA engineer and
 produces a client-ready report with a health score, broken links, form and
@@ -6,7 +6,45 @@ accessibility issues, JavaScript console errors, and a screenshot.
 
 Built by Md Zahid (QA automation + AI evaluation) with Doom.
 
-## Quick start (free, no signup)
+## Desktop app (v0.4) — no command line, no Python needed
+
+Download for your system from the
+[latest GitHub Release](https://github.com/infy-z/ai-qa-agent/releases/latest):
+
+1. **Windows:** download `AI-QA-Agent-Windows.exe`, double-click to run.
+   If Windows SmartScreen warns (the app is unsigned), click
+   **More info → Run anyway**.
+2. **macOS:** download `AI-QA-Agent-macOS.zip`, unzip, open
+   `AI-QA-Agent.app`. If Gatekeeper blocks it (unsigned), go to
+   **System Settings → Privacy & Security → Open Anyway**.
+3. **Linux:** download `AI-QA-Agent-Linux`, then
+   `chmod +x AI-QA-Agent-Linux` and run it.
+
+Then: paste a website address, press **Run Audit**, and read the score and
+issues (Bugs, SEO, Fonts, Performance, Mobile, Accessibility, Security,
+GEO/AEO) in the window. **Open Full Report** shows the full HTML report;
+**Save / Export Report** copies HTML/Markdown/JSON wherever you choose.
+Reports are saved under `~/AI-QA-Agent-Reports/`.
+
+Run the desktop app from source instead:
+
+```bash
+python3 desktop_app.py              # Python 3.9+ with Tkinter
+python3 desktop_app.py --self-test  # offline engine check
+```
+
+Build the desktop binaries yourself (on each OS):
+
+```bash
+pip install -r requirements-dev.txt
+pyinstaller ai-qa-agent.spec        # -> dist/AI-QA-Agent(.exe)
+```
+
+Windows/macOS/Linux binaries for each release are built automatically by
+GitHub Actions (`.github/workflows/build-desktop.yml`) and attached to the
+GitHub Release. Design/packaging research: [DESKTOP-RESEARCH.md](DESKTOP-RESEARCH.md).
+
+## Quick start — command line (free, no signup)
 
 ```bash
 git clone https://github.com/infy-z/ai-qa-agent.git
@@ -37,7 +75,26 @@ python3 -m venv .venv && .venv/bin/pip install playwright
 
 Without Playwright it still runs all HTTP/HTML checks (graceful fallback).
 
-## What v0.3 checks
+## What v0.4 checks
+
+- **Fonts:** Google Fonts/Adobe/Bunny/Font Awesome detection, missing
+  `font-display: swap` (invisible-text/FOIT risk), too many families/weights,
+  ttf/otf/eot instead of woff2, large font files, missing font preload
+- **Performance (speed):** sampled page weight, request count, oversized
+  images, images without dimensions/lazy-loading, render-blocking CSS/JS,
+  gzip compression, cache headers, TTFB/load time per page, large DOM,
+  unminified large JS/CSS
+- **Bugs:** broken anchors, mixed content (http assets on https), duplicate
+  IDs, missing lang/charset; bot-protected/login 403s (Shopify, Cloudflare)
+  are reported as info, not broken links
+- **SEO additions:** duplicate title/meta across pages, heading-order skips,
+  internal-link counts / orphan hints, generic image filenames
+- Plus everything from v0.3 below. Note: this is a static HTTP/HTML audit —
+  it flags speed/font risks but does not measure Core Web Vitals
+  (LCP/CLS/INP need a real browser/field data; use PageSpeed Insights too).
+  Scores were recalibrated in v0.4 and are not directly comparable with v0.3.
+
+### Carried over from v0.3
 
 - Availability, HTTPS, HTML load time, title, meta description
 - Broken links (sampled, configurable with `--max-links`)
@@ -67,15 +124,14 @@ Without Playwright it still runs all HTTP/HTML checks (graceful fallback).
 
 ## Versions
 
-Every release is tagged (`v0.1.0`, `v0.2.0`, `v0.3.0`, …) — download any older
+Every release is tagged (`v0.1.0`, `v0.2.0`, `v0.3.0`, `v0.4.0`, …) — download any older
 version from GitHub Releases. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Roadmap
 
-- v0.2.1: login-flow test
-- v0.3: AI-written bug explanations + fix suggestions (LLM)
-- v0.4: scheduled runs, email/Slack alerts, client dashboard
-- v1.0: checkout-flow testing, visual regression, API checks
+- v0.5: scheduled runs, email/Slack alerts, client dashboard
+- AI-written bug explanations + fix suggestions (LLM)
+- Login-flow and checkout-flow testing, visual regression, API checks (v1.0)
 
 ## License
 
