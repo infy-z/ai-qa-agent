@@ -74,7 +74,7 @@ class GlassReportTests(unittest.TestCase):
                        "Bugs", "SEO", "Performance", "Accessibility",
                        "Broken link", "Missing meta description",
                        "Pages crawled", "/about", "Google Fonts",
-                       "AI QA Agent v0.7.0"):
+                       f"AI QA Agent v{auditor.VERSION}"):
             self.assertIn(needle, out)
 
     def test_html_report_escapes(self):

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI QA Agent - v0.7 (Blueprint Workspace: projects, lifecycle, coverage)
+AI QA Agent - v0.8 (PySide6 Qt Workspace: projects, lifecycle, coverage)
 Audits a website and generates a client-ready QA report.
 
 Checks:
@@ -53,7 +53,7 @@ except Exception:  # pragma: no cover - single-file fallback
     MANUAL_REVIEW_TASKS, SCHEMA_VERSION = [], "2.0"
     Store = None
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 
 # Public contact shown in the app + every report (approved by Md
 # 2026-12-22) so customers can ask him to fix the bugs / SEO found.

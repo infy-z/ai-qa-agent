@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-AI QA Agent — Desktop App (v0.5)
+AI QA Agent — Desktop App (v0.8)
 
 One-click website audit for non-technical users. The default window is
-the Liquid Glass UI (glass_app.py, Flet); this Tkinter window is the
-zero-dependency fallback (--tkinter). The audit engine lives in
-auditor.py; these files are only windows around it.
+the PySide6 (Qt Widgets) workspace (qt_app.py); the Flet Liquid Glass
+UI (glass_app.py, --flet) stays as fallback for one release and this
+Tkinter window is the zero-dependency fallback (--tkinter). The audit
+engine lives in auditor.py; these files are only windows around it.
 
 Run from source:   python3 desktop_app.py
 Self-test (no GUI): python3 desktop_app.py --self-test
@@ -315,11 +316,13 @@ def main(argv=None):
     ap.add_argument("--self-test", action="store_true",
                     help="Run an offline engine check and exit (no GUI)")
     ap.add_argument("--tkinter", action="store_true",
-                    help="Use the classic Tkinter UI instead of Liquid Glass")
+                    help="Use the classic Tkinter UI instead of Qt")
+    ap.add_argument("--flet", action="store_true",
+                    help="Use the Flet Liquid Glass UI (v0.7 fallback)")
     args = ap.parse_args(argv)
     if args.self_test:
         return self_test()
-    if not args.tkinter:
+    if args.flet and not args.tkinter:
         try:
             import glass_app
             glass_app.run_app()
@@ -327,6 +330,14 @@ def main(argv=None):
         except ImportError:
             print("Flet is not installed; opening the classic UI. "
                   "For the Liquid Glass UI: pip install flet",
+                  file=sys.stderr)
+    if not args.tkinter and not args.flet:
+        try:
+            import qt_app
+            return qt_app.run_app()
+        except ImportError:
+            print("PySide6 is not installed; opening the classic UI. "
+                  "For the Qt workspace: pip install PySide6-Essentials",
                   file=sys.stderr)
     try:
         import tkinter as tk

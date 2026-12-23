@@ -2,6 +2,48 @@
 
 All notable versions. Older versions stay downloadable from GitHub Releases/tags.
 
+## v0.8.0 — 2026-12-23
+PySide6 Qt Workspace release (framework migration Md asked for;
+prototype comparison recommended Qt Widgets over wxPython/Flet for
+the professional workspace roadmap):
+- **New default UI (`qt_app.py`, PySide6 Qt Widgets + Liquid Glass
+  QSS):** sidebar navigation Audit/Projects/Findings/Reports/
+  Journeys (roadmap)/Integrations (roadmap)/Settings, URL + preset +
+  pages + Run/Cancel, live progress, score ring, 8 category cards,
+  coverage/changes line, sortable findings table with detail pane
+  (exact page/element, code snippet, evidence, why, fix steps,
+  rule/WCAG/fingerprint, expected/observed, reproduction steps),
+  search + category/severity/status filters, copy issue detail,
+  open/export reports, projects/history table from SQLite
+  (double-click loads URL), contact Md card/footer
+  (zahidmd248@gmail.com · +91 9315102817, Email/Call/WhatsApp)
+- **Threading:** audits run on QThreadPool workers with progress
+  signals + cancel; UI never freezes
+- **Fallbacks kept one release:** Flet UI via `--flet`, Tkinter via
+  `--tkinter`; audit engine/SQLite/reports unchanged
+- **Packaging:** PyInstaller onedir spec `ai-qa-agent-qt.spec`
+  (faster startup; Qt libs separate/replaceable); Windows asset is
+  now a zip of the bundle, Linux a tar.gz, macOS zipped .app
+- **Licence:** PySide6-Essentials only (QtCore/QtGui/QtWidgets,
+  LGPLv3); GPL-only Qt modules explicitly excluded in the spec;
+  attribution/compliance note bundled
+  (docs/QT-LGPL-COMPLIANCE.md)
+- **macOS build fix (workflow):** root cause was GitHub hosted
+  macOS arm64 runner shortage — job cancelled before starting, not
+  upload/size/auth (docs/MACOS-BUILD-RESEARCH.md). Workflow now:
+  full tests on Linux only, macOS own job pinned `macos-15`,
+  automatic `macos-15-intel` second attempt, pip cache, concurrency
+  guard, capped auto-retry workflow for capacity cancellations,
+  macOS asset appended to the Release without overwriting notes.
+  NOTE: workflow files need Md's Chrome commit (GitHub App lacks
+  workflows permission); macOS asset is verified only when a real
+  run attaches AI-QA-Agent-macOS.zip to the release
+- **GitHub presentation:** README v0.8 section with Qt screenshots,
+  animated hero updated, complete features/what-changed, release
+  notes in docs/RELEASE-v0.8.0.md
+- 81 offline tests (73 + 8 Qt), Qt offscreen smoke tests; verified
+  example.com audit through Qt UI: 69/100, 20 issues
+
 ## v0.7.0 — 2026-12-22
 Blueprint Workspace release (from Md's AI-QA-Product-Blueprint.md;
 gap analysis in docs/BLUEPRINT-GAP.md — Python/Flet retained per

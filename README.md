@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/hero.svg" alt="AI QA Agent Blueprint Workspace — animated coding pipeline: project, crawl, rules, findings, recheck, resolved" width="100%">
+<img src="docs/hero.svg" alt="AI QA Agent Qt Workspace — animated coding pipeline: project, crawl, rules, findings, recheck, resolved" width="100%">
 
 # ✨ AI QA Agent
 
@@ -8,11 +8,11 @@
 with the exact code location of every issue, project history and verified rechecks.
 Free desktop app, no command line, no AI key needed.**
 
-[![Version](https://img.shields.io/badge/version-v0.7.0-4f46e5)](https://github.com/infy-z/ai-qa-agent/releases)
+[![Version](https://img.shields.io/badge/version-v0.8.0-4f46e5)](https://github.com/infy-z/ai-qa-agent/releases)
 [![Download](https://img.shields.io/badge/download-Windows%20%7C%20macOS%20%7C%20Linux-16a34a)](https://github.com/infy-z/ai-qa-agent/releases/latest)
 [![Licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776ab)](https://www.python.org/)
-[![UI: Flet](https://img.shields.io/badge/UI-Flet%20(Liquid%20Glass)-06b6d4)](https://github.com/flet-dev/flet)
+[![UI: PySide6](https://img.shields.io/badge/UI-PySide6%20Qt%20Widgets-41cd52)](https://doc.qt.io/qtforpython-6/)
 
 Built by **Md Zahid** (QA automation + AI evaluation) with Doom.
 
@@ -40,7 +40,7 @@ Then export a client-ready **HTML / Markdown / JSON** report — or press
 
 ## 🧩 Complete features list
 
-**Workspace (new in v0.7.0)**
+**Workspace (v0.7.0, Qt UI in v0.8.0)**
 - 🗂️ **Projects + history** — every audit saved to a local SQLite workspace; recent runs, last score, open findings per project
 - 🎛️ **Presets** — Quick / Standard / Deep / Custom with scope preview and cancel
 - 🔁 **Finding lifecycle** — candidate → confirmed → intermittent / resolved / accepted / inconclusive; **resolved only after a comparable recheck**, never assumed
@@ -81,15 +81,19 @@ Built from Md's product blueprint; full gap analysis:
 
 | Your system | File | How to run |
 |---|---|---|
-| 🪟 **Windows** | `AI-QA-Agent-Windows.exe` | Double-click. SmartScreen warning? **More info → Run anyway** (app is unsigned) |
+| 🪟 **Windows** | `AI-QA-Agent-Windows.zip` | Unzip, open the folder, double-click `AI-QA-Agent.exe`. SmartScreen warning? **More info → Run anyway** (app is unsigned) |
 | 🍎 **macOS** | `AI-QA-Agent-macOS.zip` | Unzip, open `AI-QA-Agent.app`. Blocked? **System Settings → Privacy & Security → Open Anyway** |
-| 🐧 **Linux** | `AI-QA-Agent-Linux` | `chmod +x AI-QA-Agent-Linux` then run it |
+| 🐧 **Linux** | `AI-QA-Agent-Linux.tar.gz` | Extract, then run `AI-QA-Agent/AI-QA-Agent` |
 
 👉 **[Download the latest release](https://github.com/infy-z/ai-qa-agent/releases/latest)**
 · All versions stay downloadable: [Releases](https://github.com/infy-z/ai-qa-agent/releases)
 
-> The app is ~108 MB because the futuristic Liquid Glass (Flutter) engine travels
-> inside it. No Python, no command line, no signup needed.
+> The Qt runtime travels inside the download (onedir bundle: executable +
+> replaceable Qt libraries, LGPLv3). No Python, no command line, no signup.
+> 🍎 **macOS note:** GitHub currently has a shortage of hosted Mac build
+> machines, so the macOS file may appear on the release shortly after
+> Windows/Linux — our build now auto-retries on two Mac pools
+> (see [docs/MACOS-BUILD-RESEARCH.md](docs/MACOS-BUILD-RESEARCH.md)).
 
 ## ▶️ How to use — 3 steps
 
@@ -171,7 +175,49 @@ Inside the app and every report, the **Email Md** button opens your mail app
 with the subject, your website, score and top 5 issues already filled in —
 just press send. Call and WhatsApp buttons work the same way.
 
-## 🆕 What's new in v0.7.0 — Blueprint Workspace
+## 🆕 What's new in v0.8.0 — PySide6 Qt Workspace
+
+**The desktop UI moved from Flet to PySide6 (Qt Widgets)** — Md's framework
+call, proven by prototype comparison (Qt Designer drag-and-drop, richest
+tables/workbench, battle-tested HiDPI/accessibility, faster startup).
+Same audit engine, same SQLite workspace, same reports — a stronger,
+more professional window around them, keeping the Liquid Glass look.
+
+![AI QA Agent v0.8 Qt workspace — audit results](docs/qt-workspace-results.png)
+
+![AI QA Agent v0.8 Qt workspace — home](docs/qt-workspace-home.png)
+
+- 🧭 **Qt Widgets workbench** — sidebar navigation (Audit · Projects ·
+  Findings · Reports · Journeys roadmap · Integrations roadmap ·
+  Settings), score ring, 8 category glass cards, coverage/changes line
+- 🔎 **Findings table + detail pane** — sortable table (rule, severity,
+  category, finding, status); select any row for exact page/element,
+  code snippet, evidence, why it matters, fix steps, rule/WCAG/fingerprint;
+  search + category/severity/status filters; copy issue detail
+- ⚡ **Never freezes** — audits run on a QThreadPool worker with live
+  progress + cancel; UI stays responsive
+- 🗂️ **Projects/history in-app** — SQLite projects table (last score,
+  open findings, last run); double-click to load a project URL
+- 📬 **Contact Md** card + footer kept (Email / Call / WhatsApp,
+  pre-filled with your site, score and top issues)
+- ↩️ **Fallbacks kept for one release** — Flet UI via `--flet`,
+  Tkinter via `--tkinter`; engine unchanged
+- 📦 **PyInstaller onedir packaging** (`ai-qa-agent-qt.spec`) — faster
+  startup than onefile; Qt libraries stay separate/replaceable
+- ⚖️ **LGPL compliance** — PySide6-Essentials only (QtCore/QtGui/
+  QtWidgets), no GPL-only Qt modules bundled, attribution shipped:
+  [docs/QT-LGPL-COMPLIANCE.md](docs/QT-LGPL-COMPLIANCE.md)
+- 🍎 **macOS build fix** — root cause was GitHub's hosted Mac runner
+  shortage (job cancelled before starting, not upload/size/auth).
+  Workflow now pins `macos-15`, auto-fallbacks to `macos-15-intel`
+  (also runs on Apple Silicon via Rosetta), auto-retries capacity
+  cancellations (capped), full tests on Linux only, pip cache:
+  [docs/MACOS-BUILD-RESEARCH.md](docs/MACOS-BUILD-RESEARCH.md)
+- ✅ **81 offline tests** (73 + 8 Qt UI/helper tests, incl. offscreen
+  window smoke tests); verified live audit of example.com through the
+  Qt UI: **69/100, 20 issues**
+
+## 🕘 What's new in v0.7.0 — Blueprint Workspace
 
 - **Projects, presets, history:** Quick/Standard/Deep/Custom, scope
   preview, cancel; runs + findings saved in local SQLite
@@ -211,7 +257,8 @@ just press send. Call and WhatsApp buttons work the same way.
 
 | Version | What changed | Download |
 |---|---|---|
-| **v0.7.0** | Blueprint Workspace: projects, lifecycle/recheck, rule registry, coverage honesty, platform packs, animated coding hero | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.7.0) |
+| **v0.8.0** | PySide6 Qt Workspace UI, findings table/detail workbench, onedir packaging, macOS runner-capacity workflow fix | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.8.0) |
+| v0.7.0 | Blueprint Workspace: projects, lifecycle/recheck, rule registry, coverage honesty, platform packs, animated coding hero | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.7.0) |
 | v0.6.0 | Deep technical detail + contact Md + new technical SEO checks + animated README | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.6.0) |
 | v0.5.0 | Liquid Glass UI (Flet/Flutter), glass HTML report | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.5.0) |
 | v0.4.0 | Desktop app (Windows/macOS/Linux), Fonts + Performance checks, 403/title fixes | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.4.0) |
@@ -228,10 +275,10 @@ versioned release; old releases stay downloadable forever.
 The app is unsigned (no paid code-signing certificate yet). Click
 **More info → Run anyway**. Same on macOS: **Privacy & Security → Open Anyway**.
 
-**Why is the download ~108 MB?**
-The Liquid Glass interface uses the Flutter engine, bundled inside the app so
-it runs anywhere with zero installation. The classic Tkinter UI
-(`--tkinter`) and CLI remain dependency-free.
+**Why is the download large?**
+The Qt runtime is bundled inside the app so it runs anywhere with zero
+installation. The classic Tkinter UI (`--tkinter`) and CLI remain
+dependency-free.
 
 **Does it need my password / signup?**
 No. It only reads public web pages, like a browser. Nothing is uploaded.
@@ -250,12 +297,13 @@ within the same major check set.
 git clone https://github.com/infy-z/ai-qa-agent.git
 cd ai-qa-agent
 python3 auditor.py https://your-website.com --preset Quick --project mysite  # CLI + history
-pip install -r requirements.txt                    # Flet (Liquid Glass UI)
-python3 desktop_app.py                             # desktop app
+pip install -r requirements.txt                    # PySide6 Qt UI (+ Flet fallback)
+python3 desktop_app.py                             # desktop app (Qt workspace)
+python3 desktop_app.py --flet                      # Flet Liquid Glass fallback
 python3 desktop_app.py --tkinter                   # classic UI, no deps
-python3 -m unittest discover -s tests -v           # 73 offline tests
+python3 -m unittest discover -s tests -v           # 81 offline tests
 pip install -r requirements-dev.txt
-flet pack desktop_app.py -n AI-QA-Agent -y         # build desktop binary
+pyinstaller ai-qa-agent-qt.spec --noconfirm        # build Qt desktop bundle (onedir)
 ```
 
 Optional console-error/screenshot checks: `pip install playwright &&
@@ -265,11 +313,15 @@ issues with full deep detail + a `contact` object.
 
 ## 🛠️ Tech stack
 
-Python 3 · [Flet](https://github.com/flet-dev/flet) 1.1.4 (Apache-2.0,
-Flutter rendering) for the Liquid Glass UI · PyInstaller packaging ·
-GitHub Actions Windows/macOS/Linux builds · stdlib-only audit engine ·
-optional Playwright. Design/packaging research:
-[DESKTOP-RESEARCH.md](DESKTOP-RESEARCH.md).
+Python 3 · [PySide6](https://doc.qt.io/qtforpython-6/) (Qt Widgets,
+LGPLv3, Liquid Glass QSS theme) as the default workspace UI ·
+[Flet](https://github.com/flet-dev/flet) 1.1.4 (Apache-2.0) fallback ·
+PyInstaller onedir packaging · GitHub Actions Windows/macOS/Linux
+builds (macOS-15 + Intel fallback + capped auto-retry) · stdlib-only
+audit engine · SQLite workspace · optional Playwright. Research:
+[DESKTOP-RESEARCH.md](DESKTOP-RESEARCH.md) ·
+[docs/MACOS-BUILD-RESEARCH.md](docs/MACOS-BUILD-RESEARCH.md) ·
+[docs/QT-LGPL-COMPLIANCE.md](docs/QT-LGPL-COMPLIANCE.md).
 
 ## 💼 Business model (service-first, then product)
 
@@ -279,12 +331,14 @@ optional Playwright. Design/packaging research:
 
 ## 📄 Licence
 
-MIT — free to use, modify, and share. See [LICENSE](LICENSE).
+MIT for AI QA Agent's own code — free to use, modify, and share.
+See [LICENSE](LICENSE). The bundled Qt/PySide6 libraries are LGPLv3
+(see [docs/QT-LGPL-COMPLIANCE.md](docs/QT-LGPL-COMPLIANCE.md)).
 Contributions welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 <div align="center">
 
-**AI QA Agent v0.7.0** · Built by Md Zahid with Doom ·
+**AI QA Agent v0.8.0** · Built by Md Zahid with Doom ·
 📧 zahidmd248@gmail.com · 📞 +91 9315102817
 
 </div>

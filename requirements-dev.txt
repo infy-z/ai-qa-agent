@@ -1,4 +1,6 @@
 # Build-only dependencies (desktop app packaging via GitHub Actions).
-# flet pack uses PyInstaller under the hood.
+# v0.8 default UI is PySide6 (Qt Widgets), packaged with PyInstaller
+# onedir via ai-qa-agent-qt.spec. Flet stays for the fallback UI.
+PySide6-Essentials>=6.7,<6.13
 flet==1.1.4
 pyinstaller>=6.0

@@ -1,5 +1,10 @@
-# Desktop Liquid Glass UI (glass_app.py). The core auditor (auditor.py)
-# and the classic Tkinter UI run on the Python standard library alone.
+# Desktop Qt workspace UI (qt_app.py, default from v0.8).
+# PySide6-Essentials = QtCore/QtGui/QtWidgets only (LGPLv3);
+# no GPL-only Qt add-on modules. See docs/QT-LGPL-COMPLIANCE.md.
+PySide6-Essentials>=6.7,<6.13
+# Flet Liquid Glass UI (glass_app.py) — fallback for one release.
 flet==1.1.4
+# The core auditor (auditor.py) and the classic Tkinter UI run on
+# the Python standard library alone.
 # Optional: enables JS console-error checks + screenshots in the CLI.
 # playwright>=1.40
