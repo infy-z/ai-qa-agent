@@ -23,11 +23,12 @@ name: Build Desktop App
 
 on:
   workflow_dispatch:
+  # v0.9+ is DebugAgent (Tauri) — this old Qt workflow must NOT run on
+  # v0.9+ tags or main pushes: it attached Qt assets to the v0.9.0
+  # release and overwrote its title/notes. v0.8 tags only.
   push:
-    branches:
-      - main
     tags:
-      - "v*"
+      - "v0.8.*"
 
 permissions:
   contents: write  # needed to attach binaries to the Release on tag push
@@ -117,10 +118,10 @@ jobs:
       # whose message contains the version creates that release
       # automatically, so shipping a version needs no manual tag step.
       - name: Attach binary to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, 'v0.8.0')
+        if: startsWith(github.ref, 'refs/tags/v0.8.')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.8.0' }}
+          tag_name: ${{ github.ref_name }}
           name: AI QA Agent v0.8.0 — PySide6 Qt Workspace
           body_path: docs/RELEASE-v0.8.0.md
           files: release-assets/*
@@ -197,9 +198,9 @@ jobs:
       # Append this architecture's macOS asset to the existing Release
       # WITHOUT touching its name/notes (no name/body here on purpose).
       - name: Attach macOS ${{ matrix.label }} binary to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, 'v0.8.0')
+        if: startsWith(github.ref, 'refs/tags/v0.8.')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.8.0' }}
+          tag_name: ${{ github.ref_name }}
           files: release-assets/*
           fail_on_unmatched_files: true

@@ -5,6 +5,11 @@ name: Build DebugAgent (Tauri)
 # .github/workflows/build-debugagent.yml
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing release tag to attach assets to (e.g. v0.9.0)"
+        required: false
+        default: "v0.9.0"
   push:
     tags: ["v*"]
 permissions:
@@ -27,8 +32,33 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
       - run: cd tauri-app && npm ci && npm test && npm run build
-  build:
+  release:
+    # Create/fix the GitHub Release BEFORE builds upload, so title/notes
+    # are DebugAgent v0.9 (old Qt workflow overwrote them) and stale Qt
+    # assets are removed from v0.9+ releases.
     needs: test
+    if: github.ref_type == 'tag' || inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create or fix release title/notes, drop stale Qt assets
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -x
+          TAG="${{ inputs.release_tag || github.ref_name }}"
+          TITLE="DebugAgent ${TAG} — Agentic Debugging Workspace"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --notes-file docs/RELEASE-v0.9.0.md
+          else
+            gh release create "$TAG" --title "$TITLE" --notes-file docs/RELEASE-v0.9.0.md
+          fi
+          for a in AI-QA-Agent-Windows.zip AI-QA-Agent-Linux.tar.gz AI-QA-Agent-macOS-Intel.zip AI-QA-Agent-macOS-AppleSilicon.zip; do
+            gh release delete-asset "$TAG" "$a" --yes 2>/dev/null || true
+          done
+          gh release view "$TAG"
+  build:
+    needs: [test, release]
+    if: always() && needs.test.result == 'success' && (needs.release.result == 'success' || needs.release.result == 'skipped')
     strategy:
       fail-fast: false
       matrix:
@@ -61,25 +91,9 @@ jobs:
       - name: Package + attach to release
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          set -e
-          mkdir -p out/pkg
-          cp -r tauri-app/src-tauri/target/release/bundle/* out/pkg/ 2>/dev/null || true
-          # also include the raw binary for direct-run use
-          cp tauri-app/src-tauri/target/release/ai-qa-agent-tauri out/pkg/ 2>/dev/null || true
-          cp tauri-app/src-tauri/target/release/ai-qa-agent-tauri.exe out/pkg/ 2>/dev/null || true
-          ls -R out/pkg | head -80
-          cd out
-          if [ "${{ matrix.asset }}" = "DebugAgent-Linux.tar.gz" ]; then
-            tar -czf "${{ matrix.asset }}" -C pkg .
-          else
-            python -c "import shutil; shutil.make_archive('${{ matrix.asset }}'.replace('.zip',''), 'zip', 'pkg')"
-          fi
-          ls -lh "${{ matrix.asset }}"
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            gh release upload "${{ github.ref_name }}" "${{ matrix.asset }}" --clobber
-          fi
+        run: bash tauri-app/scripts/package-debugagent.sh "${{ matrix.asset }}" "${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name || '') }}"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: ${{ matrix.asset }}
           path: out/${{ matrix.asset }}
