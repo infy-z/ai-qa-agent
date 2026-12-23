@@ -16,8 +16,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
+      - name: Install Qt system libraries (Linux)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3
       - run: pip install -r requirements.txt -r requirements-dev.txt || pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -v
+      - name: Python tests
+        env: { QT_QPA_PLATFORM: offscreen }
+        run: python -m unittest discover -s tests -v
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
       - run: cd tauri-app && npm ci && npm test && npm run build
@@ -42,7 +48,10 @@ jobs:
         with: { python-version: "3.12" }
       - name: Linux WebView deps
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev patchelf
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev patchelf libegl1 libxkbcommon0
+      - name: Generate bundle icons (binaries not in git)
+        shell: bash
+        run: python tauri-app/scripts/generate-icons.py
       - name: Build Python sidecar
         shell: bash
         run: bash tauri-app/sidecar/build-sidecar.sh
@@ -53,6 +62,24 @@ jobs:
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p out && cp -r tauri-app/src-tauri/target/release/bundle/* out/ 2>/dev/null || true
-          ls -R out | head -50
-          if [ "${{ github.ref_type }}" = "tag" ]; then gh release upload "${{ github.ref_name }}" out/*/* --clobber || true; fi
+          set -e
+          mkdir -p out/pkg
+          cp -r tauri-app/src-tauri/target/release/bundle/* out/pkg/ 2>/dev/null || true
+          # also include the raw binary for direct-run use
+          cp tauri-app/src-tauri/target/release/ai-qa-agent-tauri out/pkg/ 2>/dev/null || true
+          cp tauri-app/src-tauri/target/release/ai-qa-agent-tauri.exe out/pkg/ 2>/dev/null || true
+          ls -R out/pkg | head -80
+          cd out
+          if [ "${{ matrix.asset }}" = "DebugAgent-Linux.tar.gz" ]; then
+            tar -czf "${{ matrix.asset }}" -C pkg .
+          else
+            python -c "import shutil; shutil.make_archive('${{ matrix.asset }}'.replace('.zip',''), 'zip', 'pkg')"
+          fi
+          ls -lh "${{ matrix.asset }}"
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            gh release upload "${{ github.ref_name }}" "${{ matrix.asset }}" --clobber
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: out/${{ matrix.asset }}
