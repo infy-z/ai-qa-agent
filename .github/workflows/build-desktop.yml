@@ -1,5 +1,26 @@
 name: Build Desktop App
 
+# Builds the AI QA Agent desktop app (v0.8 PySide6/Qt) for Windows,
+# macOS and Linux.
+# - Manual run: Actions tab -> "Build Desktop App" -> Run workflow
+#   (binaries are attached to the run as downloadable artifacts).
+# - Tag push (v*) or a main commit containing the version string:
+#   binaries are also attached to the GitHub Release for that version,
+#   so every version stays downloadable.
+#
+# macOS: TWO independent jobs ALWAYS run, one per architecture
+# (Md's requirement — separate packages, clearly named):
+#   - macos-15       -> Apple Silicon (arm64) -> AI-QA-Agent-macOS-AppleSilicon.zip
+#   - macos-15-intel -> Intel (x86_64)        -> AI-QA-Agent-macOS-Intel.zip
+# Each job verifies its architecture (uname -m + file) and fails if
+# wrong. GitHub's hosted Mac pools are short of machines and can
+# cancel queued jobs before any step runs (docs/MACOS-BUILD-RESEARCH.md),
+# so .github/workflows/auto-retry-macos.yml re-runs capacity-cancelled
+# jobs (capped, either/both Mac jobs). Full tests run only on Linux.
+# Windows/Linux never wait for a Mac machine; each macOS asset
+# attaches to the same Release whenever its job succeeds, without
+# overwriting the release name/notes.
+
 on:
   workflow_dispatch:
   push:
@@ -9,11 +30,43 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: write  # needed to attach binaries to the Release on tag push
+
+concurrency:
+  group: build-desktop-${{ github.ref }}
+  # Superseded non-release runs stop competing for scarce Mac runners.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  test:
+    name: Tests (Linux, full suite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install Qt system libraries (Linux)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Run unit tests (offline, incl. Qt UI smoke tests)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest discover -s tests -v
+      - name: Self-tests (offline, no GUI)
+        run: >-
+          python desktop_app.py --self-test &&
+          python qt_app.py --self-test &&
+          python glass_app.py --self-test
+
   build:
     name: Build (${{ matrix.os }})
+    needs: test
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -21,137 +74,132 @@ jobs:
         include:
           - os: windows-latest
             artifact: AI-QA-Agent-Windows
-          - os: macos-latest
-            artifact: AI-QA-Agent-macOS
           - os: ubuntu-latest
             artifact: AI-QA-Agent-Linux
-
     steps:
-      - name: Check out code
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Install build dependencies
+          cache: pip
+      - name: Install Qt system libraries (Linux)
+        if: runner.os == 'Linux'
         run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
-
-      - name: Run unit tests (offline)
-        run: python -m unittest discover -s tests -v
-
-      - name: Desktop self-test (offline, no GUI)
-        run: python desktop_app.py --self-test && python glass_app.py --self-test
-
-      - name: Build one-file app with Flet (PyInstaller under the hood)
-        run: flet pack desktop_app.py -n AI-QA-Agent -y
-
+      - name: Self-test (offline, no GUI)
+        run: python desktop_app.py --self-test && python qt_app.py --self-test
+      - name: Build Qt app with PyInstaller (onedir)
+        run: pyinstaller ai-qa-agent-qt.spec --noconfirm
       - name: Package binary with a clear name
         shell: bash
         run: |
           mkdir -p release-assets
           case "${{ runner.os }}" in
             Windows)
-              cp "dist/AI-QA-Agent.exe" "release-assets/AI-QA-Agent-Windows.exe"
-              ;;
-            macOS)
-              if [ -d "dist/AI-QA-Agent.app" ]; then
-                ditto -c -k --keepParent "dist/AI-QA-Agent.app" \
-                  "release-assets/AI-QA-Agent-macOS.zip"
-              else
-                tar -czf "release-assets/AI-QA-Agent-macOS.tar.gz" \
-                  -C dist AI-QA-Agent
-              fi
+              # Onedir bundle: zip the folder (exe + replaceable Qt libs)
+              powershell -Command "Compress-Archive -Path dist/AI-QA-Agent -DestinationPath release-assets/AI-QA-Agent-Windows.zip"
               ;;
             Linux)
-              cp "dist/AI-QA-Agent" "release-assets/AI-QA-Agent-Linux"
-              chmod +x "release-assets/AI-QA-Agent-Linux"
+              tar -czf release-assets/AI-QA-Agent-Linux.tar.gz -C dist AI-QA-Agent
               ;;
           esac
           ls -la release-assets
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
           path: release-assets/*
           if-no-files-found: error
-
+      # Tag builds attach to that tag's release. A main-branch commit
+      # whose message contains the version creates that release
+      # automatically, so shipping a version needs no manual tag step.
       - name: Attach binary to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, 'v0.7.0')
+        if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, 'v0.8.0')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.7.0' }}
-          name: AI QA Agent v0.7.0 — Blueprint Workspace
-          body: |
-            # ✨ AI QA Agent v0.7.0 — Blueprint Workspace
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.8.0' }}
+          name: AI QA Agent v0.8.0 — PySide6 Qt Workspace
+          body_path: docs/RELEASE-v0.8.0.md
+          files: release-assets/*
+          fail_on_unmatched_files: true
 
-            **Audit any website like a QA engineer — bugs, technical SEO,
-            fonts & performance, with the exact code location of every
-            issue, project history and verified rechecks.** Free desktop
-            app for Windows, macOS and Linux. No command line, no Python,
-            no signup, **no AI key needed** (deterministic mode).
-
-            Paste a website address, pick Quick/Standard/Deep, press
-            **Run Audit**, and read the score ring + category glass cards
-            at a glance. Every finding shows rule ID, status, confidence,
-            expected vs observed, exact page/element/code snippet,
-            evidence and fix steps. Re-run later to see what is new,
-            still present, or **resolved — verified by recheck**.
-
-            ## ⬇️ Download
-
-            | Your system | File | How to run |
-            |---|---|---|
-            | 🪟 Windows | `AI-QA-Agent-Windows.exe` | Double-click. SmartScreen? **More info → Run anyway** (unsigned) |
-            | 🍎 macOS | `AI-QA-Agent-macOS.zip` | Unzip, open the app. Blocked? **System Settings → Privacy & Security → Open Anyway** |
-            | 🐧 Linux | `AI-QA-Agent-Linux` | `chmod +x AI-QA-Agent-Linux`, then run it |
-
-            App size ~108 MB (Liquid Glass/Flutter engine bundled inside).
-
-            ## 🆕 What's new in v0.7.0
-
-            - **Projects + history:** local SQLite workspace, presets
-              (Quick/Standard/Deep/Custom), scope preview, cancel
-            - **Finding lifecycle:** candidate/confirmed/intermittent/
-              resolved/accepted/inconclusive with fingerprint grouping;
-              resolved only after a comparable recheck
-            - **Rule registry:** NAV/BUG/SEO/GEO/FONT/PERF/MOB/A11Y/SEC/
-              PLAT IDs, status/confidence/expected/observed/steps/WCAG
-            - **Coverage honesty:** checked/passed/failed/skipped/
-              inconclusive per category — skipped never counted passed
-            - **Platform packs:** Shopify/WordPress/static/SPA detection
-              + static checks; journeys/cart = roadmap, never faked
-            - **Accessibility:** WCAG mapping, contrast, touch targets,
-              manual-review tasks
-            - **Workspace UI:** Projects/Audit/Findings/Reports/
-              Journeys (roadmap)/Integrations (roadmap)/Settings
-            - **Animated coding hero** in README + complete features
-              list + blueprint roadmap table (implemented vs planned)
-            - 73 offline tests incl. seeded-defect fixture recheck
-
-            ## 🧩 Features (complete list in README)
-
-            Bugs · technical SEO · GEO/AEO · fonts · performance ·
-            mobile · accessibility · security · exact code locations ·
-            HTML/Markdown/JSON reports · contact Md in-app.
-
-            ## 📬 Get these bugs fixed
-
-            **Md Zahid — AI QA & Technical SEO**
-            📧 zahidmd248@gmail.com · 📞 +91 9315102817 ·
-            💬 https://wa.me/919315102817
-            Done-for-you audit/fix from **₹4,999** · Monitoring
-            **₹2,999/month**.
-
-            ## ⬆️ Upgrading
-
-            Download the new file for your system and replace the old app.
-            Older versions stay downloadable:
-            https://github.com/infy-z/ai-qa-agent/releases
-            Full details: CHANGELOG.md, README.md, docs/BLUEPRINT-GAP.md.
+  build-macos:
+    name: Build macOS (${{ matrix.label }})
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            label: Apple Silicon arm64
+            expected_arch: arm64
+            asset: AI-QA-Agent-macOS-AppleSilicon.zip
+            artifact: AI-QA-Agent-macOS-AppleSilicon
+          - os: macos-15-intel
+            label: Intel x86_64
+            expected_arch: x86_64
+            asset: AI-QA-Agent-macOS-Intel.zip
+            artifact: AI-QA-Agent-macOS-Intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Verify runner architecture
+        shell: bash
+        run: |
+          echo "Runner: $(uname -srm)  expected arch: ${{ matrix.expected_arch }}"
+          test "$(uname -m)" = "${{ matrix.expected_arch }}" || {
+            echo "::error::Wrong architecture: got $(uname -m), expected ${{ matrix.expected_arch }} (${{ matrix.label }})"
+            exit 1
+          }
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Self-test only (full suite already ran on Linux)
+        run: python desktop_app.py --self-test && python qt_app.py --self-test
+      - name: Build Qt app with PyInstaller (onedir .app)
+        run: pyinstaller ai-qa-agent-qt.spec --noconfirm
+      - name: Verify built binary architecture
+        shell: bash
+        run: |
+          BIN="dist/AI-QA-Agent.app/Contents/MacOS/AI-QA-Agent"
+          [ -f "$BIN" ] || BIN="dist/AI-QA-Agent/AI-QA-Agent"
+          echo "Binary: $BIN"
+          file "$BIN"
+          file "$BIN" | grep -q "${{ matrix.expected_arch }}" || {
+            echo "::error::Built binary is not ${{ matrix.expected_arch }} (${{ matrix.label }})"
+            exit 1
+          }
+      - name: Package macOS app (${{ matrix.label }})
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          if [ -d "dist/AI-QA-Agent.app" ]; then
+            ditto -c -k --keepParent "dist/AI-QA-Agent.app" \
+              "release-assets/${{ matrix.asset }}"
+          else
+            echo "::error::dist/AI-QA-Agent.app not found — cannot package macOS app"
+            ls -la dist
+            exit 1
+          fi
+          ls -la release-assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: release-assets/*
+          if-no-files-found: error
+      # Append this architecture's macOS asset to the existing Release
+      # WITHOUT touching its name/notes (no name/body here on purpose).
+      - name: Attach macOS ${{ matrix.label }} binary to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, 'v0.8.0')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.8.0' }}
           files: release-assets/*
           fail_on_unmatched_files: true

@@ -1,0 +1,65 @@
+name: Auto-retry macOS build
+
+# GitHub's hosted macOS arm64 pool is short of machines: macOS jobs
+# queue ~15 minutes, then GitHub cancels them before any step runs
+# ("The job was not acquired by Runner of type hosted").
+# See docs/MACOS-BUILD-RESEARCH.md.
+#
+# This workflow re-runs ONLY the failed jobs of a "Build Desktop App"
+# run when the failure looks like runner-capacity cancellation.
+# It covers EITHER or BOTH macOS architecture jobs (Apple Silicon
+# arm64 on macos-15 and Intel x86_64 on macos-15-intel): `gh run
+# rerun --failed` re-queues every failed/cancelled job in the run,
+# so a capacity-cancelled Mac job of either architecture retries
+# without rebuilding the architecture that already succeeded.
+# capped at 6 attempts with a 5-minute backoff, so a capacity-cancelled
+# macOS job re-queues itself without anyone clicking. Genuine code
+# failures (no capacity annotation) are never retried.
+
+on:
+  workflow_run:
+    workflows: ["Build Desktop App"]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    name: Re-run capacity-cancelled jobs (capped)
+    if: >
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 6
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check failure is runner capacity, then re-run failed jobs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          echo "Inspecting jobs of run ${RUN_ID} (attempt ${{ github.event.workflow_run.run_attempt }})"
+          # Collect job conclusions + annotation text for failed/cancelled jobs.
+          jobs_json="$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100")"
+          echo "${jobs_json}" | jq -r '.jobs[] | "\(.name): \(.conclusion) runner=\(.runner_name // "none")"'
+          capacity=0
+          for job_id in $(echo "${jobs_json}" | jq -r '.jobs[] | select(.conclusion=="failure" or .conclusion=="cancelled") | .id'); do
+            annotations="$(gh api "repos/${REPO}/actions/jobs/${job_id}/annotations" --jq '.[].message' || true)"
+            echo "Job ${job_id} annotations: ${annotations}"
+            if echo "${annotations}" | grep -qi "not acquired by Runner"; then
+              capacity=1
+            fi
+          done
+          # Also treat a macOS job cancelled with no runner assigned as capacity.
+          if echo "${jobs_json}" | jq -e '.jobs[] | select((.name | test("macos"; "i")) and (.conclusion=="cancelled") and ((.runner_name // "") == ""))' > /dev/null; then
+            capacity=1
+          fi
+          if [ "${capacity}" != "1" ]; then
+            echo "No runner-capacity evidence — not retrying (real failure needs a fix)."
+            exit 0
+          fi
+          echo "Runner-capacity cancellation confirmed. Waiting 5 minutes, then re-running failed jobs."
+          sleep 300
+          gh run rerun "${RUN_ID}" --failed --repo "${REPO}"
