@@ -2,6 +2,24 @@
 
 All notable versions. Older versions stay downloadable from GitHub Releases/tags.
 
+## v0.9.0 — 2026-12-24
+**DebugAgent — AI Debugging Workspace** (formerly AI QA Agent; repo
+`infy-z/debug-agent-ai`). Biggest update yet:
+- **Tauri 2 + React 19 + Rust** shell (Electron skipped); Qt v0.8 fallback kept
+- **Total debugging pivot:** SEO/GEO/font marketing-audit removed from
+  product surface; debug any software, website or web application
+- **Agentic BYOK any model:** Claude, Gemini, OpenAI, OpenRouter,
+  Ollama/local, any OpenAI-compatible/open model; OS keychain,
+  secret-redacted payload preview, offline heuristic AI
+- **Debugging core:** console/network capture, stack symbolication,
+  100k log ring buffer + Drain clustering, EWMA anomaly/regression,
+  root-cause DAG, slowest-things waterfall, evidence timeline,
+  reproduction steps, fix packs, human-approved apply_fix sandbox
+- **Parity:** Projects/SQLite history wired, open/export report
+  (MD/HTML/JSON), cancel running scan, Python sidecar bundling
+  (PyInstaller spec + build script + 4-platform workflow)
+- Platforms: Windows, Linux, macOS Intel, macOS Apple Silicon
+
 ## v0.8.0 — 2026-12-23
 PySide6 Qt Workspace release (framework migration Md asked for;
 prototype comparison recommended Qt Widgets over wxPython/Flet for

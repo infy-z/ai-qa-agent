@@ -1,0 +1,1 @@
+{"$schema":"../gen/schemas/desktop-schema.json","description":"Deny-by-default: core IPC + events only. No shell/fs/http plugins exposed to React; Rust commands mediate sidecar, keychain and approvals.","identifier":"default","permissions":["core:default"],"windows":["main"]}

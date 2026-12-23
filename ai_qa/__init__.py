@@ -14,6 +14,8 @@ from .platform import detect_platform, platform_checks
 from .accessibility import accessibility_checks, contrast_ratio
 from .coverage import build_coverage, skipped_checks
 from .crawl import allowed_hosts_for, in_scope, scope_preview
+from .telemetry import (EwmaAnomalyDetector, RingBuffer, cluster_logs,
+                        detect_regressions, log_fingerprint, redact_secrets)
 
 __all__ = ["LIFECYCLE", "MANUAL_REVIEW_TASKS", "PRESETS",
            "SCHEMA_VERSION", "fingerprint", "normalize_route",
@@ -22,4 +24,6 @@ __all__ = ["LIFECYCLE", "MANUAL_REVIEW_TASKS", "PRESETS",
            "Store", "default_store_path", "detect_platform",
            "platform_checks", "accessibility_checks", "contrast_ratio",
            "build_coverage", "skipped_checks", "allowed_hosts_for",
-           "in_scope", "scope_preview"]
+           "in_scope", "scope_preview", "RingBuffer", "redact_secrets",
+           "cluster_logs", "log_fingerprint", "EwmaAnomalyDetector",
+           "detect_regressions"]

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-label="DebugAgent v0.9 Tauri React Rust agentic debugging pipeline">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1020"/><stop offset=".55" stop-color="#123"/><stop offset="1" stop-color="#042f2e"/></linearGradient>
+<linearGradient id="acc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#60a5fa"/></linearGradient></defs>
+<rect width="1200" height="420" rx="28" fill="url(#bg)"/>
+<style>.t{font:800 54px Inter,system-ui,sans-serif;fill:#fff}.s{font:600 24px Inter,system-ui,sans-serif;fill:#c4cdea}.c{font:700 20px ui-monospace,monospace;fill:#5eead4}.box{fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.25)}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}@keyframes slide{from{transform:translateX(0)}to{transform:translateX(1060px)}}
+.dot{animation:pulse 1.6s infinite}.scan{animation:slide 5s linear infinite}</style>
+<text x="60" y="90" class="t">DebugAgent v0.9</text>
+<text x="60" y="132" class="s">Agentic debugging for any software, website or web application</text>
+<text x="60" y="168" class="c">Tauri + React + Rust · BYOK any model · offline heuristics</text>
+<g><rect x="60" y="215" width="1080" height="8" rx="4" fill="rgba(255,255,255,.15)"/><circle class="scan" cx="70" cy="219" r="10" fill="url(#acc)"/></g>
+<g class="s"><text x="60" y="275">🐞 Capture</text><text x="300" y="275">🧾 Cluster logs</text><text x="570" y="275">🧠 Root cause</text><text x="830" y="275">🛠️ Fix + recheck</text></g>
+<g><rect class="box" x="60" y="305" width="330" height="70" rx="16"/><text x="82" y="348" class="c">console · network · stack</text>
+<rect class="box" x="435" y="305" width="330" height="70" rx="16"/><text x="457" y="348" class="c">EWMA anomaly · DAG</text>
+<rect class="box" x="810" y="305" width="330" height="70" rx="16"/><text x="832" y="348" class="c">human-approved fixes</text></g>
+<circle class="dot" cx="1120" cy="70" r="12" fill="#5eead4"/></svg>

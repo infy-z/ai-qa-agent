@@ -1,30 +1,75 @@
 <div align="center">
 
-<img src="docs/hero.svg" alt="AI QA Agent Qt Workspace — animated coding pipeline: project, crawl, rules, findings, recheck, resolved" width="100%">
+<img src="docs/hero-debug.svg" alt="DebugAgent v0.9 — Tauri + React + Rust agentic debugging: capture, cluster logs, root cause, fix and recheck" width="100%">
 
-# ✨ AI QA Agent
+# ✨ DebugAgent — AI Debugging Workspace
 
-**Audit any website like a QA engineer — bugs, technical SEO, fonts & performance,
-with the exact code location of every issue, project history and verified rechecks.
-Free desktop app, no command line, no AI key needed.**
+**Debug any software, website or web application with AI agents.**
+Console & network errors · stack traces · log clustering · EWMA anomaly detection ·
+root-cause DAG · evidence timeline · reproduction steps · human-approved fix packs.
 
-[![Version](https://img.shields.io/badge/version-v0.8.0-4f46e5)](https://github.com/infy-z/ai-qa-agent/releases)
-[![Download](https://img.shields.io/badge/download-Windows%20%7C%20macOS%20%7C%20Linux-16a34a)](https://github.com/infy-z/ai-qa-agent/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.9.0--tauri-4f46e5)](https://github.com/infy-z/debug-agent-ai/releases)
+[![Tauri](https://img.shields.io/badge/Tauri-2-24c8db)](https://tauri.app)
+[![React](https://img.shields.io/badge/React-19-61dafb)](https://react.dev)
+[![Rust](https://img.shields.io/badge/Rust-core-orange)](https://www.rust-lang.org)
+[![Download](https://img.shields.io/badge/download-Windows%20%7C%20macOS%20Intel%20%7C%20macOS%20Apple%20Silicon%20%7C%20Linux-16a34a)](https://github.com/infy-z/debug-agent-ai/releases/latest)
 [![Licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.9%2B-3776ab)](https://www.python.org/)
-[![UI: PySide6](https://img.shields.io/badge/UI-PySide6%20Qt%20Widgets-41cd52)](https://doc.qt.io/qtforpython-6/)
+
+🤖 **BYOK agentic AI — any model:** Claude · Gemini · OpenAI · OpenRouter ·
+Ollama / local models · any OpenAI-compatible / open model.
+Keys stay in your **OS keychain**; every payload is **secret-redacted and previewed**
+before it leaves your machine. Offline heuristic AI works with **no key at all**.
 
 Built by **Md Zahid** (QA automation + AI evaluation) with Doom.
+Contact: zahidmd248@gmail.com · +91 9315102817
 
 </div>
 
+> 🔄 **Big pivot (v0.9):** this product now focuses **totally on debugging**.
+> Marketing-audit positioning was removed from this repo; that idea will live in a
+> separate later product. Performance is kept only as a debugging signal
+> (slowest things, EWMA regressions) — never a marketing score.
+
+## 🚀 What's new in v0.9 — Tauri + React + Rust
+
+| | Before (v0.8) | Now (v0.9) |
+|---|---|---|
+| Shell | PySide6 Qt | **Tauri 2 + React 19 + TypeScript** (Electron skipped) |
+| Core | Python | **Rust crates** (`core`, `telemetry`, `ai-agent`, `symbolicator`) + Python engine sidecar |
+| Focus | Website audit | **Debugging any software / website / web app** |
+| AI | — | **Agentic BYOK any model** + offline heuristics |
+| Platforms | Win/Linux/mac Intel+AS | Same four, smaller native packages |
+
+### 🐞 Debugging features
+- **Capture** — console errors, network/resource errors, broken behaviour, evidence timeline
+- **Stack traces** — parse user vs runtime frames, source-map-ready symbolication
+- **Logs** — 100,000-entry ring buffer, Drain-style clustering, severity/regex filters, secret/PII redaction
+- **Anomaly detection** — EWMA + z-score across rechecks; regression alerts ("load time doubled")
+- **Root-cause DAG** — heuristic causal links (heavy images → slow page → timeouts)
+- **State inspection** — page/app state, slowest-things waterfall, performance debug signals
+- **Tool sandbox** — read-only tools auto-allowed; `apply_fix` / `apply_patch` / checkpoints need **human approval**
+- **Fix packs** — template fixes with steps, snippets, effort; reproduction steps for every finding
+- **Recheck proof** — resolved only after a comparable recheck, never assumed
+
+### 🛠️ Architecture
+```
+React 19 Liquid Glass UI ──Tauri IPC (x-ai/* events)── Rust core crates
+                                                        ├─ telemetry (ring buffer, EWMA, redaction)
+                                                        ├─ ai-agent (BYOK, sandbox, fix packs)
+                                                        ├─ symbolicator (stack traces)
+                                                        └─ Python engine sidecar (source of truth)
+```
+Qt v0.8 remains the shipped fallback until Tauri reaches parity on all four platforms.
+See [docs/TAURI-MIGRATION.md](docs/TAURI-MIGRATION.md).
+
 ---
+
 
 ## 🚀 What it does — at a glance
 
 Point it at any website. It crawls the homepage + inner pages, runs **100+ automatic
 checks**, and shows a **health score /100** with category glass cards
-(🐞 Bugs · 🔎 SEO · ✨ GEO/AEO · 🔤 Fonts · ⚡ Performance · 📱 Mobile ·
+(🐞 Bugs · 🖥️ Console · 🌐 Network · ⚡ Performance-debug · 📱 Mobile ·
 ♿ Accessibility · 🛡️ Security).
 
 Every single issue opens to **deep technical detail**:
@@ -32,7 +77,7 @@ Every single issue opens to **deep technical detail**:
 - 📍 **Exact location** — page URL, element, selector, attribute and value
 - 💻 **The exact code** — the offending HTML/CSS/JS snippet, highlighted
 - 🧾 **Evidence** — measured status codes, sizes, lengths, counts, headers
-- ❓ **Why it matters** — plain-English + technical SEO impact
+- ❓ **Why it matters** — plain-English impact + root cause
 - 🛠️ **Fix steps** — exactly what to change, with effort/impact rating
 
 Then export a client-ready **HTML / Markdown / JSON** report — or press
@@ -45,7 +90,7 @@ Then export a client-ready **HTML / Markdown / JSON** report — or press
 - 🎛️ **Presets** — Quick / Standard / Deep / Custom with scope preview and cancel
 - 🔁 **Finding lifecycle** — candidate → confirmed → intermittent / resolved / accepted / inconclusive; **resolved only after a comparable recheck**, never assumed
 - 📊 **Changes since last run** — new / still present / resolved / intermittent / inconclusive, grouped by fingerprint (rule + route + element)
-- 🧾 **Rule registry** — every finding carries rule ID (`SEO-002`, `NAV-001`, `A11Y-004`…), version, status, confidence, expected vs observed, reproduction steps, WCAG criterion where applicable
+- 🧾 **Rule registry** — every finding carries rule ID (`NAV-001`, `A11Y-004`…), version, status, confidence, expected vs observed, reproduction steps, WCAG criterion where applicable
 - 🎯 **Coverage honesty** — per-category checked / passed / failed / **skipped** / inconclusive; skipped checks listed with reasons and excluded from denominators — *never counted as passed*; browsers/viewports actually used; severe confirmed failures shown independently
 - 🏪 **Platform packs** — deterministic Shopify / WordPress / static HTML / SPA detection with platform checks (product schema, cart link, variant hints · PHP warnings, generator, permalinks · relative assets, favicon · SPA empty-HTML warning)
 - ♿ **Accessibility expansion** — WCAG mapping, inline contrast ratios, touch-target hints, placeholder-only labels, manual-review task list
@@ -53,7 +98,7 @@ Then export a client-ready **HTML / Markdown / JSON** report — or press
 - 🔒 **Deterministic mode** — full audit with **no AI key**, read-only GET browsing, nothing uploaded, no secrets in reports
 
 **Audit engine (v0.4–v0.6, still included)**
-- 🐞 Bugs, 🔎 technical SEO, ✨ GEO/AEO, 🔤 fonts, ⚡ performance, 📱 mobile, ♿ accessibility, 🛡️ security — 100+ automatic checks
+- 🐞 Bugs, 🖥️ console, 🌐 network, ⚡ performance-debug, 📱 mobile, ♿ accessibility, 🛡️ security — 100+ automatic checks
 - 📍 Exact location + exact code snippet + measured evidence + why it matters + fix steps for every issue
 - 🌐 Multi-page same-host crawl, broken links/anchors/assets, redirect chains, robots/sitemap, schema required fields, host-variant consistency
 - 📄 Client-ready HTML / Markdown / JSON reports (JSON `schema_version: 2.0`, old keys kept)
@@ -68,7 +113,7 @@ Built from Md's product blueprint; full gap analysis:
 |---|---|
 | 0 Inventory + gap table | ✅ Done (v0.7.0) |
 | 1 Reliable audit (projects, crawl, rules, evidence, findings UI) | ✅ Done |
-| 2 Breadth (responsive/a11y/SEO/performance + coverage) | ✅ Foundations done; browser-rendered checks partial |
+| 2 Breadth (responsive/a11y/debugging/performance + coverage) | ✅ Foundations done; browser-rendered checks partial |
 | 3 Continuous QA (rechecks, lifecycle, trends) | ✅ Recheck/lifecycle done · ⏳ scheduling + opt-in notifications planned |
 | 4 Application journeys (login/cart/visual baselines) | ⏳ Planned — needs test config/data; shown as roadmap in app, never faked |
 | 5 Platform modules (Shopify/WordPress/static) | ✅ Static packs done · ⏳ journey tests planned |
@@ -86,8 +131,8 @@ Built from Md's product blueprint; full gap analysis:
 | 🍎 **macOS — Intel** | `AI-QA-Agent-macOS-Intel.zip` | Unzip, open `AI-QA-Agent.app`. Blocked? **System Settings → Privacy & Security → Open Anyway** |
 | 🐧 **Linux** | `AI-QA-Agent-Linux.tar.gz` | Extract, then run `AI-QA-Agent/AI-QA-Agent` |
 
-👉 **[Download the latest release](https://github.com/infy-z/ai-qa-agent/releases/latest)**
-· All versions stay downloadable: [Releases](https://github.com/infy-z/ai-qa-agent/releases)
+👉 **[Download the latest release](https://github.com/infy-z/debug-agent-ai/releases/latest)**
+· All versions stay downloadable: [Releases](https://github.com/infy-z/debug-agent-ai/releases)
 
 > The Qt runtime travels inside the download (onedir bundle: executable +
 > replaceable Qt libraries, LGPLv3). No Python, no command line, no signup.
@@ -121,28 +166,19 @@ password over HTTP) · inline JS syntax errors · unbalanced CSS braces ·
 console errors + screenshot (with Playwright) · bot-protected/login 403s
 reported as *info*, never false "broken".
 
-### 🔎 Technical SEO — in depth
-Title/meta per page (actual text + length, duplicates with page lists) ·
-canonical mismatch/self-reference · robots meta `noindex`/`nofollow` per page ·
-robots.txt directives parsed per crawler group (blocking rules, missing
-Sitemap line) · sitemap.xml URL count + sampled URL status · redirect chains
-(exact hop-by-hop) · www/non-www + http→https consistency · URL structure
-(length, underscores, uppercase, parameters) · heading outline & order skips ·
-internal-link depth, orphan pages, trailing-slash duplicates · generic anchor
-text ("click here") · image filenames/alt/dimensions · Open Graph/Twitter ·
-hreflang completeness · favicon.
-
+### 🐞 Debugging checks — in depth
+Console/network errors, broken links/assets, redirect chains, stack evidence, root-cause links, reproduction steps.
 ### ✨ GEO / AEO — AI-search readiness
 JSON-LD parsing + **required-field validation** (Organization, Product,
 FAQPage, BreadcrumbList, Article…) with the exact missing field ·
 entity/FAQ schema presence · question-style headings · `llms.txt`.
 
-### 🔤 Fonts · ⚡ Performance · 📱 Mobile · ♿ Accessibility · 🛡️ Security
+### ⚡ Performance-debug · 📱 Mobile · ♿ Accessibility · 🛡️ Security
 Font services, `font-display`/FOIT risk, families/weights, woff2 vs ttf/otf,
 large font files, preload · sampled page weight, request count, oversized
 images, render-blocking CSS/JS (exact tags), gzip/Brotli, cache headers,
 TTFB/load time per page, large DOM, unminified assets · viewport, fixed
-widths with the exact inline style, tiny fonts, `@media` queries, pinch-zoom ·
+widths with the exact inline style, `@media` queries, pinch-zoom ·
 alt text, labels, empty buttons/links, H1 structure · HTTPS, HSTS/CSP/
 X-Content-Type-Options with the recommended header value.
 
@@ -168,7 +204,7 @@ Effort: Low · Impact: Medium
 
 <div align="center">
 
-### Md Zahid — AI QA & Technical SEO
+### Md Zahid — AI QA & Agentic Debugging
 
 📧 **[zahidmd248@gmail.com](mailto:zahidmd248@gmail.com)** ·
 📞 **[+91 9315102817](tel:+919315102817)** ·
@@ -251,7 +287,7 @@ more professional window around them, keeping the Liquid Glass look.
   exact element/selector, code snippet, measured evidence, why it matters,
   step-by-step fix, effort/impact (app, HTML, Markdown and JSON; old JSON
   keys kept for compatibility)
-- **New technical SEO checks:** canonical mismatch, per-page
+- **New debugging checks:** canonical mismatch, per-page
   noindex/nofollow, robots.txt group-aware directive parsing, sitemap
   sampling, redirect chains, host-variant consistency, URL structure,
   generic anchor text, schema required fields, crawl depth/orphans,
@@ -267,14 +303,14 @@ more professional window around them, keeping the Liquid Glass look.
 
 | Version | What changed | Download |
 |---|---|---|
-| **v0.8.0** | PySide6 Qt Workspace UI, findings table/detail workbench, onedir packaging, macOS Intel + Apple Silicon packages | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.8.0) |
-| v0.7.0 | Blueprint Workspace: projects, lifecycle/recheck, rule registry, coverage honesty, platform packs, animated coding hero | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.7.0) |
-| v0.6.0 | Deep technical detail + contact Md + new technical SEO checks + animated README | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.6.0) |
-| v0.5.0 | Liquid Glass UI (Flet/Flutter), glass HTML report | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.5.0) |
-| v0.4.0 | Desktop app (Windows/macOS/Linux), Fonts + Performance checks, 403/title fixes | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.4.0) |
-| v0.3.0 | Deep asset debugging, SEO/GEO/AEO, security headers | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.3.0) |
-| v0.2.0 | Multi-page crawl, mobile checks | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.2.0) |
-| v0.1.0 | First MVP: homepage audit, health score, reports | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.1.0) |
+| **v0.8.0** | PySide6 Qt Workspace UI, findings table/detail workbench, onedir packaging, macOS Intel + Apple Silicon packages | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.8.0) |
+| v0.7.0 | Blueprint Workspace: projects, lifecycle/recheck, rule registry, coverage honesty, platform packs, animated coding hero | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.7.0) |
+| v0.6.0 | Deep technical detail + contact Md + new technical SEO checks + animated README | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.6.0) |
+| v0.5.0 | Liquid Glass UI (Flet/Flutter), glass HTML report | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.5.0) |
+| v0.4.0 | Desktop app (Windows/macOS/Linux), Fonts + Performance checks, 403/title fixes | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.4.0) |
+| v0.3.0 | Deep asset debugging, SEO/GEO/AEO, security headers | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.3.0) |
+| v0.2.0 | Multi-page crawl, mobile checks | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.2.0) |
+| v0.1.0 | First MVP: homepage audit, health score, reports | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.1.0) |
 
 Full details: [CHANGELOG.md](CHANGELOG.md). Every improvement ships as a new
 versioned release; old releases stay downloadable forever.
@@ -304,7 +340,7 @@ within the same major check set.
 ## 💻 For developers
 
 ```bash
-git clone https://github.com/infy-z/ai-qa-agent.git
+git clone https://github.com/infy-z/debug-agent-ai.git
 cd ai-qa-agent
 python3 auditor.py https://your-website.com --preset Quick --project mysite  # CLI + history
 pip install -r requirements.txt                    # PySide6 Qt UI (+ Flet fallback)

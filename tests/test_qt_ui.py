@@ -14,8 +14,8 @@ import qt_app
 
 
 class QtHelperTests(unittest.TestCase):
-    def test_version_is_080(self):
-        self.assertEqual(auditor.VERSION, "0.8.0")
+    def test_version_is_090(self):
+        self.assertEqual(auditor.VERSION, "0.9.0")
 
     def test_nav_items_parity_with_flet(self):
         self.assertEqual(
@@ -81,7 +81,7 @@ class QtWindowSmokeTests(unittest.TestCase):
     def test_window_builds_with_all_views(self):
         self.assertEqual(self.win.stack.count(), 7)
         self.assertEqual(self.win.nav.count(), 7)
-        self.assertIn("0.8.0", self.win.windowTitle())
+        self.assertIn("0.9.0", self.win.windowTitle())
 
     def test_show_result_populates_table_and_ring(self):
         result = {

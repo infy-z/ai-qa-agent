@@ -1,0 +1,25 @@
+[package]
+name = "ai-qa-agent-tauri"
+version = "0.9.0"
+edition = "2021"
+
+[lib]
+name = "ai_qa_agent_tauri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ai-qa-core = { path = "../crates/core" }
+ai-qa-telemetry = { path = "../crates/telemetry" }
+ai-qa-agent = { path = "../crates/ai-agent" }
+ai-qa-symbolicator = { path = "../crates/symbolicator" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

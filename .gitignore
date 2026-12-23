@@ -13,3 +13,9 @@ dist/
 PITCH-TARGETS.md
 PITCHES-TOP5.md
 PITCH.md
+node_modules/
+tauri-app/dist/
+tauri-app/src-tauri/target/
+tauri-app/crates/*/target/
+target/
+*.tsbuildinfo
