@@ -10,9 +10,16 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import auditor
-import qt_app
+try:
+    import qt_app
+except Exception as exc:  # PySide6 present but Qt system libs missing (CI)
+    qt_app = None
+    _QT_IMPORT_ERROR = exc
+else:
+    _QT_IMPORT_ERROR = None
 
 
+@unittest.skipIf(qt_app is None, f"Qt unavailable: {_QT_IMPORT_ERROR}")
 class QtHelperTests(unittest.TestCase):
     def test_version_is_090(self):
         self.assertEqual(auditor.VERSION, "0.9.0")
@@ -64,13 +71,17 @@ class QtHelperTests(unittest.TestCase):
 
 
 try:
-    import PySide6  # noqa: F401
+    # Import QtWidgets, not just PySide6: on CI runners without Qt
+    # system libraries (libEGL etc.) `import PySide6` succeeds but
+    # QtWidgets/QApplication fails, which errored the whole suite.
+    from PySide6.QtWidgets import QApplication  # noqa: F401
     HAS_QT = True
-except ImportError:
+except Exception:
     HAS_QT = False
 
 
 @unittest.skipUnless(HAS_QT, "PySide6 not installed")
+@unittest.skipIf(qt_app is None, f"Qt unavailable: {_QT_IMPORT_ERROR}")
 class QtWindowSmokeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
