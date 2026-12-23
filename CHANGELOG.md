@@ -28,16 +28,23 @@ the professional workspace roadmap):
   LGPLv3); GPL-only Qt modules explicitly excluded in the spec;
   attribution/compliance note bundled
   (docs/QT-LGPL-COMPLIANCE.md)
-- **macOS build fix (workflow):** root cause was GitHub hosted
-  macOS arm64 runner shortage — job cancelled before starting, not
-  upload/size/auth (docs/MACOS-BUILD-RESEARCH.md). Workflow now:
-  full tests on Linux only, macOS own job pinned `macos-15`,
-  automatic `macos-15-intel` second attempt, pip cache, concurrency
-  guard, capped auto-retry workflow for capacity cancellations,
-  macOS asset appended to the Release without overwriting notes.
-  NOTE: workflow files need Md's Chrome commit (GitHub App lacks
-  workflows permission); macOS asset is verified only when a real
-  run attaches AI-QA-Agent-macOS.zip to the release
+- **macOS Intel + Apple Silicon packages (workflow):** root cause
+  of missing Mac downloads was GitHub hosted Mac runner shortage —
+  job cancelled before starting, not upload/size/auth
+  (docs/MACOS-BUILD-RESEARCH.md). Per Md's clarification, workflow
+  now ALWAYS builds both architectures as separate packages:
+  `macos-15` (arm64) → `AI-QA-Agent-macOS-AppleSilicon.zip` and
+  `macos-15-intel` (x86_64) → `AI-QA-Agent-macOS-Intel.zip`, each
+  architecture-verified (`uname -m` + `file`, job fails on wrong
+  arch), fail-fast off so one Mac pool never blocks the other,
+  full tests on Linux only, pip cache, concurrency guard, capped
+  auto-retry for capacity cancellations of either/both Mac jobs,
+  each asset appended to the Release without overwriting notes.
+  Release/README clearly tell users which file their Mac needs
+  (About This Mac → Chip). NOTE: workflow files need Md's Chrome
+  commit (GitHub App lacks workflows permission); macOS downloads
+  are verified only when a real run attaches both zips to the
+  release
 - **GitHub presentation:** README v0.8 section with Qt screenshots,
   animated hero updated, complete features/what-changed, release
   notes in docs/RELEASE-v0.8.0.md

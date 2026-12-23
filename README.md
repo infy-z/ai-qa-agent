@@ -82,7 +82,8 @@ Built from Md's product blueprint; full gap analysis:
 | Your system | File | How to run |
 |---|---|---|
 | 🪟 **Windows** | `AI-QA-Agent-Windows.zip` | Unzip, open the folder, double-click `AI-QA-Agent.exe`. SmartScreen warning? **More info → Run anyway** (app is unsigned) |
-| 🍎 **macOS** | `AI-QA-Agent-macOS.zip` | Unzip, open `AI-QA-Agent.app`. Blocked? **System Settings → Privacy & Security → Open Anyway** |
+| 🍎 **macOS — Apple Silicon** (M1/M2/M3/M4) | `AI-QA-Agent-macOS-AppleSilicon.zip` | Unzip, open `AI-QA-Agent.app`. Blocked? **System Settings → Privacy & Security → Open Anyway** |
+| 🍎 **macOS — Intel** | `AI-QA-Agent-macOS-Intel.zip` | Unzip, open `AI-QA-Agent.app`. Blocked? **System Settings → Privacy & Security → Open Anyway** |
 | 🐧 **Linux** | `AI-QA-Agent-Linux.tar.gz` | Extract, then run `AI-QA-Agent/AI-QA-Agent` |
 
 👉 **[Download the latest release](https://github.com/infy-z/ai-qa-agent/releases/latest)**
@@ -90,9 +91,15 @@ Built from Md's product blueprint; full gap analysis:
 
 > The Qt runtime travels inside the download (onedir bundle: executable +
 > replaceable Qt libraries, LGPLv3). No Python, no command line, no signup.
-> 🍎 **macOS note:** GitHub currently has a shortage of hosted Mac build
-> machines, so the macOS file may appear on the release shortly after
-> Windows/Linux — our build now auto-retries on two Mac pools
+> 🍎 **Two macOS packages:** `AI-QA-Agent-macOS-AppleSilicon.zip`
+> (arm64) and `AI-QA-Agent-macOS-Intel.zip` (x86_64) — pick by
+> Apple menu  → **About This Mac** → **Chip**: **Apple M1/M2/M3/M4**
+> = Apple Silicon file, **Intel** = Intel file. (Intel build also
+> runs on Apple Silicon via Rosetta, but native is faster.)
+> GitHub currently has a shortage of hosted Mac build machines, so
+> the macOS files may appear on the release shortly after
+> Windows/Linux — our build auto-retries capacity cancellations for
+> either/both Mac jobs
 > (see [docs/MACOS-BUILD-RESEARCH.md](docs/MACOS-BUILD-RESEARCH.md)).
 
 ## ▶️ How to use — 3 steps
@@ -207,11 +214,14 @@ more professional window around them, keeping the Liquid Glass look.
 - ⚖️ **LGPL compliance** — PySide6-Essentials only (QtCore/QtGui/
   QtWidgets), no GPL-only Qt modules bundled, attribution shipped:
   [docs/QT-LGPL-COMPLIANCE.md](docs/QT-LGPL-COMPLIANCE.md)
-- 🍎 **macOS build fix** — root cause was GitHub's hosted Mac runner
-  shortage (job cancelled before starting, not upload/size/auth).
-  Workflow now pins `macos-15`, auto-fallbacks to `macos-15-intel`
-  (also runs on Apple Silicon via Rosetta), auto-retries capacity
-  cancellations (capped), full tests on Linux only, pip cache:
+- 🍎 **macOS Intel + Apple Silicon packages** — root cause of the
+  missing Mac downloads was GitHub's hosted Mac runner shortage
+  (job cancelled before starting, not upload/size/auth). Workflow
+  now always builds **both** architectures as separate packages:
+  `macos-15` (arm64) → `AI-QA-Agent-macOS-AppleSilicon.zip` and
+  `macos-15-intel` (x86_64) → `AI-QA-Agent-macOS-Intel.zip`, each
+  architecture-verified, auto-retrying capacity cancellations
+  (capped), full tests on Linux only, pip cache:
   [docs/MACOS-BUILD-RESEARCH.md](docs/MACOS-BUILD-RESEARCH.md)
 - ✅ **81 offline tests** (73 + 8 Qt UI/helper tests, incl. offscreen
   window smoke tests); verified live audit of example.com through the
@@ -257,7 +267,7 @@ more professional window around them, keeping the Liquid Glass look.
 
 | Version | What changed | Download |
 |---|---|---|
-| **v0.8.0** | PySide6 Qt Workspace UI, findings table/detail workbench, onedir packaging, macOS runner-capacity workflow fix | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.8.0) |
+| **v0.8.0** | PySide6 Qt Workspace UI, findings table/detail workbench, onedir packaging, macOS Intel + Apple Silicon packages | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.8.0) |
 | v0.7.0 | Blueprint Workspace: projects, lifecycle/recheck, rule registry, coverage honesty, platform packs, animated coding hero | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.7.0) |
 | v0.6.0 | Deep technical detail + contact Md + new technical SEO checks + animated README | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.6.0) |
 | v0.5.0 | Liquid Glass UI (Flet/Flutter), glass HTML report | [Release](https://github.com/infy-z/ai-qa-agent/releases/tag/v0.5.0) |
@@ -317,7 +327,7 @@ Python 3 · [PySide6](https://doc.qt.io/qtforpython-6/) (Qt Widgets,
 LGPLv3, Liquid Glass QSS theme) as the default workspace UI ·
 [Flet](https://github.com/flet-dev/flet) 1.1.4 (Apache-2.0) fallback ·
 PyInstaller onedir packaging · GitHub Actions Windows/macOS/Linux
-builds (macOS-15 + Intel fallback + capped auto-retry) · stdlib-only
+builds (macOS Apple Silicon arm64 + Intel x86_64 + capped auto-retry) · stdlib-only
 audit engine · SQLite workspace · optional Playwright. Research:
 [DESKTOP-RESEARCH.md](DESKTOP-RESEARCH.md) ·
 [docs/MACOS-BUILD-RESEARCH.md](docs/MACOS-BUILD-RESEARCH.md) ·

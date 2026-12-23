@@ -17,18 +17,30 @@ what is new, still present, or **resolved — verified by recheck**.
 | Your system | File | How to run |
 |---|---|---|
 | 🪟 Windows | `AI-QA-Agent-Windows.zip` | Unzip, open the folder, double-click `AI-QA-Agent.exe`. SmartScreen? **More info → Run anyway** (unsigned) |
-| 🍎 macOS | `AI-QA-Agent-macOS.zip` | Unzip, open the app. Blocked? **System Settings → Privacy & Security → Open Anyway** |
+| 🍎 **macOS — Apple Silicon** (M1/M2/M3/M4) | `AI-QA-Agent-macOS-AppleSilicon.zip` | Unzip, open the app. Blocked? **System Settings → Privacy & Security → Open Anyway** |
+| 🍎 **macOS — Intel** | `AI-QA-Agent-macOS-Intel.zip` | Unzip, open the app. Blocked? **System Settings → Privacy & Security → Open Anyway** |
 | 🐧 Linux | `AI-QA-Agent-Linux.tar.gz` | Extract, then run `AI-QA-Agent/AI-QA-Agent` |
 
-> 🍎 **macOS may appear shortly after Windows/Linux.** GitHub currently
-> has a shortage of hosted Mac build machines, so Mac builds queue and
-> can be cancelled before starting (this is why v0.5–v0.7 have no
-> macOS file — the upload method was never the problem). Our workflow
-> now pins `macos-15`, automatically falls back to `macos-15-intel`
-> (runs on Apple Silicon via Rosetta), and auto-retries capacity
-> cancellations. The macOS file attaches to this same release as soon
-> as a Mac machine picks the job up. Full research:
-> `docs/MACOS-BUILD-RESEARCH.md` in the repo.
+> 🍎 **Two macOS packages — Intel and Apple Silicon.** This release
+> builds **both** architectures as separate, clearly named downloads:
+> `AI-QA-Agent-macOS-AppleSilicon.zip` (arm64, for M1/M2/M3/M4 Macs)
+> and `AI-QA-Agent-macOS-Intel.zip` (x86_64, for Intel Macs). Each is
+> built on a matching Mac machine and architecture-verified in CI.
+>
+> **Which Mac file do I need?** Apple menu  → **About This Mac** →
+> **Chip**: if it says **Apple M1/M2/M3/M4** (or later) download
+> **Apple Silicon**; if it says **Intel** download **Intel**.
+> (The Intel build can also run on Apple Silicon through Rosetta,
+> but the native Apple Silicon build is faster — use that one.)
+>
+> The macOS files may appear shortly after Windows/Linux: GitHub
+> currently has a shortage of hosted Mac build machines, so Mac
+> builds queue and can be cancelled before starting (this is why
+> v0.5–v0.7 have no macOS file — the upload method was never the
+> problem). Our workflow auto-retries capacity cancellations for
+> either/both Mac jobs, and each macOS file attaches to this same
+> release as soon as its Mac machine picks the job up. Full
+> research: `docs/MACOS-BUILD-RESEARCH.md` in the repo.
 
 ## 🆕 What's new in v0.8.0
 
@@ -47,8 +59,11 @@ what is new, still present, or **resolved — verified by recheck**.
 - **Onedir packaging + LGPL compliance** — PySide6-Essentials only
   (QtCore/QtGui/QtWidgets), no GPL-only Qt modules, replaceable Qt
   libraries, attribution bundled (`docs/QT-LGPL-COMPLIANCE.md`)
-- **macOS workflow fix** — macos-15 pin, Intel second attempt, capped
-  auto-retry, tests on Linux only, pip cache (see note above)
+- **macOS Intel + Apple Silicon packages** — two always-on Mac jobs
+  (`macos-15` arm64 → `AI-QA-Agent-macOS-AppleSilicon.zip`,
+  `macos-15-intel` x86_64 → `AI-QA-Agent-macOS-Intel.zip`),
+  architecture-verified, capped auto-retry for either/both,
+  tests on Linux only, pip cache (see note above)
 - **81 offline tests** incl. Qt UI smoke tests; verified example.com
   audit through the Qt UI: 69/100, 20 issues
 
