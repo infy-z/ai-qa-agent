@@ -1,0 +1,427 @@
+# anexo-contracts.yaml — Deterministic Machine Contract for AI Build Agents
+# Schema Version: 2.1 (Verified Dec 2026) | Product: Anexo - Debug Agent
+
+meta:
+  product_name: "Anexo - Debug Agent"
+  short_name: "Anexo"
+  repo_name: "anexo-debug-agent"
+  bundle_id: "com.fyntirix.anexo"
+  rust_msrv: "1.95.0" # required by tauri 2.13.1 (>=1.92) + sysinfo 0.40.5 (>=1.95)
+  creator:
+    name: "Md Zahid"
+    organization: "Fyntirix"
+  binaries:
+    desktop: "anexo"
+    cli: "anexo-cli"
+    sidecar_base: "anexo-sidecar"
+    sidecar_external_bin_config: "binaries/anexo-sidecar"
+    sidecar_rust_call_name: "anexo-sidecar" # filename ONLY in app.shell().sidecar()
+
+# ==============================================================================
+# 3-DOMAIN DEBUGGING CAPABILITIES (Websites + Web Apps + Softwares)
+# ==============================================================================
+debugging_domains:
+  websites:
+    engine: python_sidecar_cdp_playwright
+    capabilities:
+      - url_audit_with_presets
+      - console_error_and_unhandled_rejection_capture
+      - network_4xx_5xx_cors_timeout_capture
+      - slowest_things_waterfall_and_large_asset_detection
+      - visual_error_screenshots_on_exception
+      - multi_run_regression_detection
+
+  web_applications:
+    engine: python_sidecar_plus_rust_core
+    capabilities:
+      - live_browser_attach_cdp_rolling_60s_buffer
+      - encrypted_local_auth_and_session_profiles
+      - framework_heuristics: [react_nextjs_hydration, unhandled_promises, cors_misconfig, n_plus_1_waterfalls, stale_closures]
+      - local_sourcemap_symbolication_via_rust_sourcemap_crate
+      - page_state_inspection_dom_storage_cookies_globals
+      - js_heap_and_dom_node_memory_delta
+      - traceparent_correlation_to_backend_otlp
+
+  softwares:
+    note: "Debugs ANY desktop app, CLI tool, backend API, daemon, or microservice WITHOUT heavy DAP/DWARF."
+    engine: pure_rust_anexo_core
+    capabilities:
+      - local_process_runner:
+          desc: "Spawn any command (npm, python, cargo, go, java, dotnet, php, binary) with merged stdout/stderr, env overrides, exit code & crash signal capture (SIGSEGV/SIGABRT/Win32 status)."
+      - running_process_pid_attach:
+          desc: "Attach to any running local software PID via Rust sysinfo (0.40.5) using refresh_specifics() for low overhead."
+          metrics: [cpu_percent, rss_memory_bytes, virtual_memory_bytes, memory_growth_slope_leak_alert, thread_count, open_fds_or_handles, exit_status]
+      - universal_log_file_watcher:
+          desc: "Tail (-f) or bulk-import rotating .log / .jsonl / crash files from any desktop or server software via notify 8 into the 100k ring buffer, Drain clusterer, and EWMA anomaly detector."
+      - local_otlp_receiver:
+          bind: "127.0.0.1:4318"
+          routes: ["/v1/logs", "/v1/traces"]
+          desc: "Zero-SDK standard OpenTelemetry ingestion for Node, Python, Rust, Go, Java, C#, PHP backends."
+      - direct_api_endpoint_probe:
+          desc: "Direct REST/GraphQL/HTTP probe & redacted cURL replay without launching a browser."
+      - multi_language_stack_parser:
+          languages: [javascript_typescript, python, rust, go, java_kotlin, csharp_dotnet, php]
+          desc: "Parses file:line frames from stdout/stderr/logs/OTLP and maps directly to local repo_root for read_source, git_blame_recent, and AI patch diffs."
+
+# ==============================================================================
+# TARGET PLATFORMS & OS ABSTRACTIONS
+# ==============================================================================
+platforms:
+  - id: windows_x64
+    rust_target: x86_64-pc-windows-msvc
+    runner: windows-latest
+    sidecar_file: src-tauri/binaries/anexo-sidecar-x86_64-pc-windows-msvc.exe
+    installers: [nsis, msi]
+    webview: WebView2
+    window_chrome_in_rust_setup:
+      cfg: 'target_os = "windows"'
+      decorations: false
+      background_color: "#0B0D10"
+      custom_caption_controls: right
+      shortcut_modifier: Ctrl
+    process_supervisor:
+      spawn_flags: [CREATE_NO_WINDOW]
+      cleanup: win32_job_object_kill_on_close
+    browser_discovery:
+      - "Registry App Paths: chrome.exe, msedge.exe, brave.exe"
+      - "%ProgramFiles%, %ProgramFiles(x86)%, %LocalAppData%"
+
+  - id: macos_arm64
+    rust_target: aarch64-apple-darwin
+    runner: macos-latest # macos-26 ARM64
+    sidecar_file: src-tauri/binaries/anexo-sidecar-aarch64-apple-darwin
+    installers: [dmg, app_tar_gz]
+    webview: WKWebView
+    window_chrome_in_rust_setup:
+      cfg: 'target_os = "macos"'
+      decorations: true
+      title_bar_style: Overlay
+      hidden_title: true
+      traffic_light_position: { x: 16, y: 18 }
+      titlebar_left_inset_px: 76
+      background_color: "#0B0D10"
+      shortcut_modifier: Cmd
+    process_supervisor:
+      cleanup: process_group_sigterm_then_sigkill
+    browser_discovery:
+      - "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+      - "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
+      - "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+      - "/Applications/Arc.app/Contents/MacOS/Arc"
+
+  - id: macos_x64
+    rust_target: x86_64-apple-darwin
+    runner: macos-15-intel # supported through Nov 2027
+    sidecar_file: src-tauri/binaries/anexo-sidecar-x86_64-apple-darwin
+    installers: [dmg, app_tar_gz]
+    webview: WKWebView
+    window_chrome_in_rust_setup: inherit_macos_arm64
+    process_supervisor: inherit_macos_arm64
+    browser_discovery: inherit_macos_arm64
+
+  - id: linux_x64
+    rust_target: x86_64-unknown-linux-gnu
+    runner: ubuntu-22.04 # glibc compatibility for AppImage
+    sidecar_file: src-tauri/binaries/anexo-sidecar-x86_64-unknown-linux-gnu
+    installers: [appimage, deb, rpm] # pass --bundles appimage,deb,rpm to exclude pacman
+    webview: WebKitGTK-4.1
+    window_chrome_in_rust_setup:
+      cfg: 'target_os = "linux"'
+      decorations: true
+      background_color: "#0B0D10"
+      shortcut_modifier: Ctrl
+    process_supervisor:
+      cleanup: process_group_sigterm_then_sigkill
+
+# ==============================================================================
+# VERIFIED DEPENDENCY PINS (DEC 2026)
+# ==============================================================================
+dependencies:
+  frontend_npm:
+    react: ">=19.3.1"
+    react-dom: ">=19.3.1"
+    "@tauri-apps/api": "^2.13.0"
+    "@tauri-apps/cli": "^2.13.1"
+    vite: "^6.0.0"
+    typescript: "^5.7.0"
+    tailwindcss: "^4.0.0"
+    tw-animate-css: "latest"
+    react-resizable-panels: ">=4.27.0" # v4 API ONLY: { Group, Panel, Separator }
+    cmdk: ">=1.1.1"                    # inline <Command> inside Base UI Dialog
+    "@tanstack/react-virtual": "^3.11.0"
+    "@tanstack/react-table": "^8.20.0"
+    shiki: "^3.0.0"
+    "@codemirror/view": "^6.0.0"
+    "@codemirror/merge": "^6.0.0"
+    lucide-react: "latest"
+    sonner: "latest"
+    zod: "^3.24.0"
+    forbidden:
+      - monaco-editor
+      - "@radix-ui/react-dialog"
+
+  rust_cargo:
+    tauri: "2.13.1"
+    tauri-build: "2.8.1"
+    tauri-plugin-shell: "2.6.0"
+    tauri-plugin-updater: "2.14.1"
+    tauri-plugin-dialog: "2.9.0"
+    tauri-plugin-fs: "2.8.0"
+    tokio: { version: "1", features: ["full"] }
+    rusqlite: { version: "0.44.0", features: ["bundled", "bundled-full"] }
+    rusqlite_migration: "2.9.0"
+    sysinfo: "0.40.5" # reuse single System instance + refresh_specifics()
+    notify: "8"       # universal log file watcher
+    reqwest: { version: "0.12", default_features: false, features: ["rustls-tls", "json", "stream"] }
+    sourcemap: "9"
+    keyring: "3"
+    regex: "1"
+    zip: "2"
+    axum: "0.8" # hosts OTLP :4318 + MCP Streamable HTTP :4319
+    rmcp:
+      version: "3"
+      default_features: false # disables chrono (RUSTSEC-2026-0543)
+      features: ["base64", "macros", "server", "schemars", "transport-io", "transport-streamable-http-server"]
+    fix-path-env:
+      git: "https://github.com/tauri-apps/fix-path-env-rs"
+      note: "NOT on crates.io; call let _ = fix_path_env::fix(); first in main()"
+    forbidden:
+      - native-tls
+      - openssl-sys
+      - tantivy
+      - chrono
+
+  python_sidecar:
+    python_version: "3.12"
+    packages: ["playwright", "pydantic>=2.9"]
+    dev_packages: ["ruff", "pytest", "pyinstaller>=6.11"]
+    env_required:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    pyinstaller_flags_common: ["--onefile", "--clean", "--noconfirm", "--collect-all", "playwright"]
+    pyinstaller_flags_windows: ["--noconsole"]
+    pyinstaller_flags_macos_signed: ["--codesign-identity", "$APPLE_SIGNING_IDENTITY", "--osx-entitlements-file", "src-tauri/Entitlements.plist"]
+    zero_browser_fallback_ux:
+      desc: "If browser auto-discovery finds zero installed Chromium browsers, show calm inline banner in BootLoadingScreen & CapabilitiesScreen: 'No Chromium browser detected — [Install Managed Browser (~140 MB)] or [Select Browser Path]'."
+
+# ==============================================================================
+# IPC, STORAGE, SERVERS & AI SECURITY CONTRACTS
+# ==============================================================================
+ipc_contract:
+  transport: "NDJSON over stdin (Rust->Python commands) and stdout (Python->Rust events)"
+  stderr_policy: "Internal sidecar logs ONLY; never parsed as protocol frames"
+  envelope_v1:
+    required_fields:
+      v: { type: integer, const: 1 }
+      id: { type: string, format: uuid }
+      type: { enum: [ready, progress, log, network, exception, screenshot, page_state, memory_delta, error, done] }
+      ts: { type: integer, unit: unix_ms }
+      run_id: { type: string }
+      payload: { type: object }
+  commands_rust_to_python:
+    - { cmd: healthcheck, args: [] }
+    - { cmd: discover_browsers, args: [] }
+    - { cmd: start_url_run, args: [run_id, url, auth_profile_path, browser_path, viewport] }
+    - { cmd: attach_live_browser, args: [run_id, cdp_endpoint, ring_seconds] }
+    - { cmd: inspect_page_state, args: [run_id, selector_or_expr] }
+    - { cmd: capture_memory_delta, args: [run_id, label] }
+    - { cmd: cancel_run, args: [run_id] }
+    - { cmd: shutdown, args: [] }
+  backpressure:
+    rust_ring_buffer_max_entries: 100000
+    sqlite_flush_interval_ms: 300
+    sqlite_flush_batch_size: 500
+    ui_emit_throttle_ms: 100 # max 10 FPS batched push to React 19
+    cli_healthcheck_flag: "--healthcheck" # exits 0 with {"status":"ok","v":1}
+
+storage_sqlite:
+  owner: "crates/anexo-core ONLY (single-writer)"
+  path_resolver: "app.path().app_data_dir()/anexo.db"
+  artifacts_dir: "app.path().app_data_dir()/artifacts/<run_id>/" # PNG/HAR/.debugpack on disk; NEVER SQLite BLOBs
+  pragmas_on_open:
+    - "PRAGMA journal_mode = WAL;"
+    - "PRAGMA synchronous = NORMAL;"
+    - "PRAGMA foreign_keys = ON;"
+    - "PRAGMA busy_timeout = 5000;"
+  pragmas_on_shutdown:
+    - "PRAGMA optimize;"
+  retention_policy:
+    default_raw_log_days: 30
+    configurable_in_settings: true
+    prune_on_startup: true
+  tables:
+    projects: "id TEXT PK, name TEXT, domain_type TEXT, repo_root TEXT, sourcemap_map_json TEXT, redaction_rules_json TEXT, created_at INT"
+    runs: "id TEXT PK, project_id TEXT FK, domain_type TEXT, mode TEXT, target TEXT, status TEXT, started_at INT, finished_at INT, summary_json TEXT"
+    logs: "id INT PK, run_id TEXT FK, ts INT, level TEXT, source TEXT, cluster_id TEXT, trace_id TEXT, message TEXT, meta_json TEXT"
+    logs_fts: "VIRTUAL TABLE USING fts5(message, content='logs', content_rowid='id')"
+    clusters: "id TEXT PK, run_id TEXT FK, template TEXT, count INT, first_ts INT, last_ts INT, anomaly_score REAL"
+    process_metrics: "id INT PK, run_id TEXT FK, ts INT, pid INT, cpu_pct REAL, rss_bytes INT, threads INT, open_fds INT"
+    findings: "id TEXT PK, run_id TEXT FK, severity TEXT, category TEXT, title TEXT, summary TEXT, location TEXT, cluster_id TEXT, evidence_json TEXT, screenshot_path TEXT, is_regression INT, git_commit TEXT"
+    ai_audit_log: "id TEXT PK, ts INT, provider TEXT, model TEXT, redacted_payload_sha256 TEXT, action_type TEXT, approval_status TEXT, checkpoint_ref TEXT"
+
+local_servers:
+  otlp_http:
+    bind: "127.0.0.1:4318"
+    routes: ["/v1/logs", "/v1/traces"]
+    correlation_header: "traceparent"
+  mcp_server:
+    streamable_http_bind: "127.0.0.1:4319"
+    streamable_http_path: "/mcp"
+    stdio_bridge_cmd: "anexo-cli mcp" # stdout strictly JSON-RPC; logs to stderr ONLY
+    exposed_read_only_tools:
+      - query_logs
+      - get_stack_trace
+      - get_findings
+      - get_process_metrics
+      - measure_memory_delta
+      - inspect_page_state
+      - read_source
+      - git_blame_recent
+      - get_root_cause_chain
+
+ai_sandbox_and_security:
+  offline_default: true # zero-key heuristic fix packs for web + native software errors
+  byok_providers: [anthropic, gemini, openai, openrouter, ollama, openai_compatible]
+  secret_storage: "OS Keychain via Rust keyring crate (Windows Credential Manager / macOS Keychain)"
+  pii_redaction:
+    mandatory_before_egress: true
+    ui_payload_preview_required: true
+    builtin_patterns: [jwt, bearer, api_keys, aws_keys, email, ipv4, credit_card, cookies, auth_headers, db_connection_strings]
+    custom_project_regex_supported: true
+  tool_permissions:
+    auto_allowed_read_only:
+      - query_logs
+      - get_stack_trace
+      - get_process_metrics
+      - measure_memory_delta
+      - inspect_page_state
+      - read_source
+      - git_blame_recent
+    human_approval_required_write:
+      - create_workspace_checkpoint
+      - apply_patch_diff
+      - send_incident_webhook
+  repro_and_remote_handoff:
+    local_exports_always_available: [redacted_curl, playwright_spec_ts, har, github_linear_issue_md, pdf_report, standalone_html, debugpack_zip]
+    opt_in_incident_delivery:
+      mode: "dormant_by_default_rust_only_egress" # strictly user-triggered + PII redacted; credentials stored in OS Keychain via keyring
+      adapters:
+        slack:
+          protocol: "incoming_webhook_post"
+          payload: "block_kit_json"
+          secret_store: "keyring"
+        microsoft_teams:
+          protocol: "teams_workflows_webhook_post" # Power Automate Workflows app (Office 365 Connectors retired May 2026)
+          payload: "adaptive_card_json"
+          max_payload_bytes: 28672 # 28 KB hard Teams Workflows limit; auto-truncate/summarize before POST
+          formatting: "markdown_only_no_html" # TextBlock / Fact.Title / Fact.Value Markdown only
+          rate_limit: "4_req_per_sec_exponential_backoff_on_429"
+          secret_store: "keyring"
+        linear:
+          protocol: "graphql_api_issueCreate"
+          endpoint: "https://api.linear.app/graphql"
+          method: "POST"
+          auth_header: "Authorization: <lin_api_key>" # CRITICAL: Personal API Key uses NO 'Bearer ' prefix
+          required_inputs: ["teamId (discover via teams { nodes { id name } })", "title", "description"]
+          error_handling: "inspect_graphql_errors_array_even_on_http_200"
+          secret_store: "keyring"
+        github_issues:
+          protocol: "rest_api_create_issue"
+          endpoint: "https://api.github.com/repos/{owner}/{repo}/issues"
+          headers: ["Authorization: Bearer <fine_grained_pat>", "Accept: application/vnd.github+json", "X-GitHub-Api-Version: 2026-03-10"]
+          required_permission: "Issues repository permission (write)"
+          secret_store: "keyring"
+    debugpack_import_limits:
+      reject_path_traversal: true
+      max_uncompressed_bytes: 262144000 # 250 MB
+      max_files: 5000
+      sanitize_html_markdown: true
+      forbid_dangerously_set_inner_html: true
+
+# ==============================================================================
+# 8-SCREEN UI ARCHITECTURE (Obsidian Precision — See DESIGN_SYSTEM.md)
+# ==============================================================================
+ui_architecture:
+  theme_name: "Obsidian Precision"
+  startup_window_bg: "#0B0D10"
+  fonts_bundled_offline: { sans: "Geist", mono: "JetBrains Mono" }
+  omni_target_modes: [web_url, live_browser_attach, software_process_or_pid, log_file_or_otlp]
+  screens:
+    - { id: screen_0, file: src/screens/BootLoadingScreen.tsx, role: "Real startup handshake + zero-browser guided fallback + sidecar retry/Rust-only mode" }
+    - { id: screen_1, file: src/screens/LaunchpadScreen.tsx, role: "Broad Home Hub: 4-mode Omni Runner (Web/Attach/Software/Logs), Quick Workflows, Start Report, Recent Sessions" }
+    - { id: screen_2, file: src/components/layout/AppShell.tsx, role: "44px OS-aware TitleBar + 56px IconRail + 26px StatusBar + Live 4-Stage Capture Banner" }
+    - { id: screen_3, file: src/screens/DiagnosticsScreen.tsx, role: "Resizable Findings Feed + Slide-in Inspector (Overview, Evidence/Stack, AI Fix & Diff, Export)" }
+    - { id: screen_4, file: src/screens/TelemetryScreen.tsx, role: "100k Virtual Logs + EWMA Sparkline, Drain Clusters, Waterfall, Software CPU/RAM Monitor, Regression Diff" }
+    - { id: screen_5, file: src/screens/ReportStudioScreen.tsx, role: "Start Report 2-col Builder + Live Preview + Local Exports (PDF/HTML/MD/Issues/.debugpack) + Opt-in Delivery (Slack Block Kit, Teams Workflows Adaptive Card <=28KB, Linear GraphQL issueCreate, GitHub Issues REST)" }
+    - { id: screen_6, file: src/screens/CapabilitiesScreen.tsx, role: "Broad Bento Hub: MCP, Live Attach, Software PID/Process, Log Watcher, OTLP, Heuristics, BYOK, PII, CLI" }
+    - { id: screen_7, file: src/screens/AboutCreatorScreen.tsx, role: "Anexo - Debug Agent, Md Zahid / Fyntirix, Host Arch Pill, Copy Diagnostics, Signed Updater" }
+
+# ==============================================================================
+# EXECUTION MILESTONES (Strict Sequential Order — Tracked in anexo-state.json)
+# ==============================================================================
+milestones:
+  - id: M0
+    name: "Repo Rebrand, Workspace Scaffold, Rust OS Window Chrome & CI/CD Workflows"
+    deliverables: [AGENTS.md, anexo-contracts.yaml, anexo-state.json, src-tauri/tauri.conf.json, src-tauri/capabilities/default.json, src-tauri/Entitlements.plist, src-tauri/src/window_chrome.rs, .github/workflows/ci.yml, .github/workflows/release-desktop.yml]
+    gate_cmd: "npm run typecheck && cargo check --workspace --manifest-path src-tauri/Cargo.toml"
+  - id: M1
+    name: "Rust Core Engine (Ring Buffer, Drain, EWMA, SQLite 0.44 WAL/FTS5, Keyring, fix-path-env)"
+    deliverables: [crates/anexo-core, crates/anexo-cli]
+    gate_cmd: "cargo test --workspace --manifest-path src-tauri/Cargo.toml"
+  - id: M2
+    name: "Python Sidecar + NDJSON v1 Supervisor + Win32/POSIX Process-Tree Cleanup + Browser Discovery"
+    deliverables: [sidecar/main.py, crates/anexo-core/src/supervisor]
+    gate_cmd: "pytest sidecar/tests -q && cargo test --workspace --manifest-path src-tauri/Cargo.toml"
+  - id: M3
+    name: "3-Domain Capture (URL Audit, Auth Profiles, Live Browser Attach, Software Process/PID sysinfo, Log File Watcher, OTLP :4318, API Probe)"
+    deliverables: [sidecar/capture, crates/anexo-core/src/otlp, crates/anexo-core/src/process_runner, crates/anexo-core/src/pid_monitor, crates/anexo-core/src/log_watcher]
+    gate_cmd: "pytest sidecar/tests -q && cargo test --workspace --manifest-path src-tauri/Cargo.toml"
+  - id: M4
+    name: "Multi-Language Stack Parser, JS Sourcemap Symbolication, Framework/Software Heuristics, Git Blame & Repro Exports"
+    deliverables: [crates/anexo-core/src/stack_parser, crates/anexo-core/src/symbolicate, crates/anexo-core/src/repro, crates/anexo-core/src/git_corr]
+    gate_cmd: "cargo test --workspace --manifest-path src-tauri/Cargo.toml"
+  - id: M5
+    name: "Agentic AI Sandbox, Redaction Gate, BYOK Streaming, Checkpoints & MCP Server (rmcp v3 Streamable HTTP + stdio)"
+    deliverables: [crates/anexo-core/src/ai, crates/anexo-core/src/mcp]
+    gate_cmd: "cargo clippy --workspace --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings && cargo test --workspace --manifest-path src-tauri/Cargo.toml"
+  - id: M6
+    name: "Obsidian Precision Frontend (Screens 0-7, Tailwind v4, Base UI, Resizable v4, Virtualizer, CodeMirror Diff)"
+    deliverables: [src/styles/tokens.css, src/screens/*, src/components/*]
+    gate_cmd: "npm run typecheck && npm run lint && npm run test && npm run build"
+  - id: M7
+    name: "Report Studio, Safe .debugpack Import/Export, GitHub README & 4-Platform Release Readiness"
+    deliverables: [crates/anexo-core/src/debugpack, src/screens/ReportStudioScreen.tsx, README.md, docs/assets/hero.svg]
+    gate_cmd: "npm run build && pytest sidecar/tests -q && cargo test --workspace --manifest-path src-tauri/Cargo.toml"
+
+upgrade_migration:
+  mode: "in_place_update" # NEVER greenfield wipe
+  git_safety:
+    pre_upgrade_tag: "pre-anexo-upgrade"
+    upgrade_branch: "upgrade/anexo-debug-agent"
+    inventory_doc: "docs/upgrade-inventory.md"
+  versioning:
+    rule: "Read current version from existing repo (e.g., 0.8.x) and bump monotonically (e.g., 0.9.0 or 1.0.0) across package.json, src-tauri/tauri.conf.json, and src-tauri/Cargo.toml."
+  existing_code_policy:
+    reuse_and_refactor: "Keep and upgrade working capture, diagnostics, and test modules in place."
+    remove_deprecated: "Cleanly remove SEO, GEO, font, and marketing audit modules/routes/UI tabs (separate repo later)."
+    preserve_fallback: "Keep PySide6 Qt v0.8 directory untouched until M7 Tauri parity is verified."
+  user_data_and_updater_continuity:
+    sqlite_migration:
+      backup_before_migrate: true # copy existing DB to <db>.pre-anexo.bak before ALTER/CREATE
+      engine: "rusqlite_migration 2.9.0"
+      preserve_existing_data: [projects, runs, findings, settings]
+    legacy_app_data_dir_import:
+      desc: "On first boot, if com.fyntirix.anexo DB is absent but legacy debug-agent-ai app_data_dir exists, copy & migrate DB/artifacts/auth profiles non-destructively."
+    legacy_keychain_fallback:
+      desc: "If BYOK key is absent under com.fyntirix.anexo, check legacy debug-agent-ai Keychain service and migrate transparently."
+    installer_upgrade_note:
+      desc: "If prior Tauri releases were already distributed to users under an existing bundle identifier, verify whether to keep that identifier for seamless NSIS/DMG/updater replacement or ship a guided migration notice."
+
+legacy_and_presentation:
+  pyside6_v08_fallback:
+    preserve_until_milestone: "M7"
+    rule: "Do NOT delete or overwrite existing PySide6 Qt v0.8 fallback files until M6/M7 achieves verified Tauri 2 feature parity."
+  github_readme:
+    style: "Big-company minimalist showcase (animated SVG hero banner, dark/light safe, concise above-the-fold layout)"
+    assets: ["docs/assets/hero.svg"]
+    badges: ["CI status", "Latest Release", "Platforms (Windows | macOS Silicon & Intel | Linux)", "License"]
+    sections: ["Animated Hero + One-Line Value Prop", "Download Matrix (4 Platforms)", "3-Domain Capabilities (Websites, Web Apps, Softwares)", "Quick Start & MCP/OTLP Snippets", "Prominent Release Notes Link"]

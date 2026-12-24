@@ -102,7 +102,7 @@ MANUAL_REVIEW_TASKS = [
      "reason": "Read-only default; journeys are roadmap (Phase 4)"},
     {"id": "MANUAL-005", "area": "Performance",
      "task": "Core Web Vitals lab + field data (LCP/CLS/INP) via "
-             "PageSpeed Insights / Search Console",
+             "real-browser measurement",
      "reason": "Static audit flags risks; it does not measure CWV"},
     {"id": "MANUAL-006", "area": "Visual QA",
      "task": "Visual baseline comparison at mobile/tablet/desktop "

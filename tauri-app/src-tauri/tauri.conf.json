@@ -1,1 +1,55 @@
-{"$schema":"https://schema.tauri.app/config/2","app":{"security":{"csp":"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:"},"windows":[{"height":840,"minHeight":640,"minWidth":960,"title":"DebugAgent — Agentic Debugging for Software & Web Apps","width":1280}]},"build":{"beforeBuildCommand":"npm run build","beforeDevCommand":"npm run dev","devUrl":"http://localhost:1420","frontendDist":"../dist"},"bundle":{"active":true,"category":"DeveloperTool","icon":["icons/32x32.png","icons/128x128.png","icons/128x128@2x.png","icons/icon.icns","icons/icon.ico"],"longDescription":"DebugAgent (Tauri + React + Rust) debugs software, websites and web applications: console/network errors, stack traces, log clustering, EWMA anomaly detection, root-cause analysis, evidence and reproduction steps and BYOK agentic AI (Claude, Gemini, OpenAI, OpenRouter, Ollama/local, any OpenAI-compatible model). Contact Md Zahid zahidmd248@gmail.com +91 9315102817.","resources":{"../sidecar/audit_sidecar.py":"sidecar/audit_sidecar.py"},"shortDescription":"Debug any software, website or web application with agentic AI evidence","targets":"all"},"identifier":"in.mdzahid.debugagent","productName":"DebugAgent","version":"0.9.0"}
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Anexo - Debug Agent",
+  "version": "1.0.0",
+  "identifier": "com.fyntirix.anexo",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Anexo - Debug Agent",
+        "width": 1360,
+        "height": 860,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "center": true,
+        "resizable": true,
+        "backgroundColor": "#0B0D10"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: https://asset.localhost data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' http://127.0.0.1:4318 http://127.0.0.1:4319"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": false,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "entitlements": "Entitlements.plist",
+      "minimumSystemVersion": "12.0"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    },
+    "resources": {
+      "../sidecar/audit_sidecar.py": "sidecar/audit_sidecar.py"
+    }
+  },
+  "plugins": {}
+}

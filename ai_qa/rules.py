@@ -33,55 +33,12 @@ _RULE_DEFS = [
     ("BUG-007", "Bugs", "Missing lang/charset declaration",
      "Encoding/screen-reader language ambiguity", "all pages",
      ("missing lang", "no lang", "charset"), "3.1.1"),
-    ("SEO-001", "SEO", "Missing/weak title",
-     "Title is the strongest on-page relevance signal", "all pages",
-     ("missing <title>", "title is", "title too", "duplicate title"), ""),
-    ("SEO-002", "SEO", "Missing/weak meta description",
-     "Controls search snippet click-through", "all pages",
-     ("meta description", "duplicate meta"), ""),
-    ("SEO-003", "SEO", "Canonical problem",
-     "Wrong canonical splits ranking signals", "all pages",
-     ("canonical",), ""),
-    ("SEO-004", "SEO", "Indexability directive",
-     "noindex/nofollow can remove pages from search", "all pages",
-     ("noindex", "nofollow", "robots meta"), ""),
-    ("SEO-005", "SEO", "robots.txt problem",
-     "Blocking rules can deindex the site", "web sites",
-     ("robots.txt", "disallow"), ""),
-    ("SEO-006", "SEO", "Sitemap problem",
-     "Sitemap guides discovery of important URLs", "web sites",
-     ("sitemap",), ""),
-    ("SEO-007", "SEO", "Redirect chain / host variant",
-     "Chains waste crawl budget and slow users", "web sites",
-     ("redirect chain", "redirects (", "host variants"), ""),
-    ("SEO-008", "SEO", "URL structure",
-     "Readable URLs help users and crawlers", "all pages",
-     ("url is", "url contains", "long url", "underscore"), ""),
-    ("SEO-009", "SEO", "Heading structure",
-     "Headings convey document outline", "all pages",
+    ("A11Y-006", "Accessibility", "Heading structure",
+     "Headings convey document outline to assistive tech", "all pages",
      ("heading", "h1"), "1.3.1"),
-    ("SEO-010", "SEO", "Internal linking / orphan page",
-     "Orphans are hard to discover and rank", "crawled sites",
-     ("orphan", "internal link", "crawl depth", "trailing-slash",
-      "trailing slash"), ""),
-    ("SEO-011", "SEO", "Generic anchor text",
-     "'Click here' gives no relevance/context", "pages with links",
+    ("A11Y-007", "Accessibility", "Generic anchor text",
+     "Link purpose must be clear out of context", "pages with links",
      ("anchor text", "generic anchor"), "2.4.4"),
-    ("SEO-012", "SEO", "Open Graph / Twitter cards",
-     "Controls social sharing appearance", "all pages",
-     ("open graph", "og:", "twitter"), ""),
-    ("SEO-013", "SEO", "hreflang problem",
-     "Wrong hreflang serves wrong language/region", "multilingual sites",
-     ("hreflang",), ""),
-    ("GEO-001", "GEO/AEO", "Structured data problem",
-     "Schema enables rich results/AI answers", "all pages",
-     ("json-ld", "schema", "structured data"), ""),
-    ("GEO-002", "GEO/AEO", "AI-search readiness",
-     "Entity/FAQ/llms.txt help AI citation", "all pages",
-     ("llms.txt", "faqpage", "question-style", "entity"), ""),
-    ("FONT-001", "Fonts", "Font loading / FOIT risk",
-     "Invisible text hurts UX and LCP", "pages with webfonts",
-     ("font-display", "foit", "font"), ""),
     ("PERF-001", "Performance", "Slow HTML / TTFB",
      "Slow first byte delays everything", "web sites",
      ("took", "ttfb", "load time"), ""),
@@ -100,9 +57,9 @@ _RULE_DEFS = [
     ("MOB-001", "Mobile", "Viewport problem",
      "Without viewport mobile rendering breaks", "all pages",
      ("viewport", "pinch-zoom"), "1.4.10"),
-    ("MOB-002", "Mobile", "Fixed width / tiny font / no media queries",
+    ("MOB-002", "Mobile", "Fixed width / tiny text / no media queries",
      "Horizontal scroll and unreadable text on phones", "all pages",
-     ("fixed width", "under 12px", "@media", "font-size"), "1.4.4"),
+     ("fixed width", "under 12px", "@media"), "1.4.4"),
     ("A11Y-001", "Accessibility", "Image missing alt text",
      "Screen readers cannot describe the image", "pages with images",
      ("alt text", "missing alt"), "1.1.1"),
@@ -138,8 +95,7 @@ for rid, cat, title, rationale, applicability, patterns, wcag in _RULE_DEFS:
                   "applicability": applicability, "patterns": patterns,
                   "wcag": wcag}
 
-_CATEGORY_FALLBACK = {"Bugs": "BUG-001", "SEO": "SEO-001",
-                      "GEO/AEO": "GEO-001", "Fonts": "FONT-001",
+_CATEGORY_FALLBACK = {"Bugs": "BUG-001",
                       "Performance": "PERF-002", "Mobile": "MOB-002",
                       "Accessibility": "A11Y-002", "Security": "SEC-002"}
 
@@ -153,6 +109,15 @@ def classify(issue):
     """
     msg = (issue.get("message") or "").lower()
     cat = issue.get("category", "")
+    if cat in ("SEO", "GEO/AEO", "Fonts"):
+        # Outside Anexo debugging scope: never assign a debug rule.
+        # The sidecar boundary scrub drops these before emission;
+        # legacy engine callers keep working during migration.
+        out = dict(issue)
+        out.update({"ruleId": None, "ruleVersion": RULES_VERSION,
+                    "out_of_scope": True,
+                    "status": issue.get("status") or "candidate"})
+        return out
     rule = None
     for r in RULES.values():
         if r["category"] == cat and any(p in msg for p in r["patterns"]):

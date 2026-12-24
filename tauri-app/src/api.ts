@@ -48,14 +48,18 @@ export async function listProjects(): Promise<any> {
 export async function exportReport(result: AuditResult, format: string): Promise<any> {
   if (!inTauri()) {
     const body = format === "json" ? JSON.stringify(result, null, 2)
-      : `# DebugAgent report\n\nScore ${result.score}/100 — ${result.final_url}\n` +
+      : `# Anexo - Debug Agent report\n\nScore ${result.score}/100 — ${result.final_url}\n` +
         result.issues.map(i => `- [${i.severity}] ${i.category}: ${i.message}`).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([body], { type: "text/plain" }));
-    a.download = `debugagent-report.${format === "json" ? "json" : format}`; a.click();
+    a.download = `anexo-report.${format === "json" ? "json" : format}`; a.click();
     return { path: a.download };
   }
   return invoke("export_report", { result, format });
 }
 export const openReport = (path: string) =>
   inTauri() ? invoke<any>("open_report", { path }) : Promise.resolve({ opened: path });
+
+export const startLocalServers = () => inTauri() ? invoke<any>("start_local_servers") : Promise.resolve({otlp:"http://127.0.0.1:4318",mcp:"http://127.0.0.1:4319/mcp",running:false,demo:true});
+export const runSoftware = (target:string) => inTauri() ? invoke<any>("run_software",{target}) : Promise.resolve({demo:true,target,stdout:"Desktop app runs the command / reads the PID locally."});
+export const tailLog = (path:string) => inTauri() ? invoke<any>("tail_log",{path}) : Promise.resolve({demo:true,path,lines:[]});

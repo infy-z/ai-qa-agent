@@ -1,1 +1,16 @@
-{"$schema":"../gen/schemas/desktop-schema.json","description":"Deny-by-default: core IPC + events only. No shell/fs/http plugins exposed to React; Rust commands mediate sidecar, keychain and approvals.","identifier":"default","permissions":["core:default"],"windows":["main"]}
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Least-privilege capabilities for Anexo - Debug Agent (sidecar is Rust-only, NEVER exposed to WebView)",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-is-maximized"
+  ]
+}

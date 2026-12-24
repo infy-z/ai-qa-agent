@@ -11,13 +11,13 @@ from ai_qa import (Store, accessibility_checks, build_coverage, classify,
 from ai_qa.rules import RULES
 
 
-def issue(msg="Missing meta description", page="https://example.com/",
-          sev="minor", cat="SEO"):
+def issue(msg="Broken link: /gone returned HTTP 404",
+          page="https://example.com/", sev="major", cat="Bugs"):
     return classify({"severity": sev, "category": cat, "message": msg,
                      "page_url": page,
-                     "location": {"element": "meta",
-                                  "selector": 'meta[name="description"]',
-                                  "attribute": "content", "value": ""},
+                     "location": {"element": "a",
+                                  "selector": 'a[href="/gone"]',
+                                  "attribute": "href", "value": "/gone"},
                      "code_snippet": "", "evidence": {}})
 
 
@@ -35,10 +35,20 @@ class TestPresetsRules(unittest.TestCase):
                             r["severity_rationale"] and
                             r["applicability"])
         i = issue()
-        self.assertEqual(i["ruleId"], "SEO-002")
+        self.assertEqual(i["ruleId"], "NAV-001")
         self.assertEqual(i["status"], "confirmed")
         self.assertTrue(i["expected"] and i["observed"] and
                         i["reproduction_steps"])
+
+    def test_no_marketing_audit_rules(self):
+        cats = {r["category"] for r in RULES.values()}
+        self.assertTrue(cats.isdisjoint({"SEO", "GEO/AEO", "Fonts"}))
+        self.assertFalse(any(r.startswith(("SEO-", "GEO-", "FONT-"))
+                             for r in RULES))
+        legacy = classify({"severity": "minor", "category": "SEO",
+                           "message": "Missing meta description"})
+        self.assertTrue(legacy["out_of_scope"])
+        self.assertIsNone(legacy["ruleId"])
 
     def test_info_is_candidate_not_confirmed(self):
         i = issue("Bot-protected page (HTTP 403) - verify manually",
@@ -117,8 +127,11 @@ class TestPersistenceLifecycle(unittest.TestCase):
 class TestCoveragePlatformA11y(unittest.TestCase):
     def test_coverage_skipped_never_passed(self):
         cov = build_coverage([issue()], pages=[], browser_extras=None)
-        seo = cov["categories"]["SEO"]
-        self.assertEqual(seo["passed"] + seo["failed"], seo["checked"])
+        bugs = cov["categories"]["Bugs"]
+        self.assertEqual(bugs["passed"] + bugs["failed"], bugs["checked"])
+        self.assertEqual(set(cov["categories"]),
+                         {"Bugs", "Performance", "Mobile",
+                          "Accessibility", "Security"})
         self.assertGreater(cov["categories"]["Bugs"]["skipped"], 0)
         checks = " ".join(s["check"] for s in cov["skipped_checks"])
         self.assertIn("Playwright", checks)

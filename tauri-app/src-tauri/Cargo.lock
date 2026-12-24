@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "ai-qa-agent"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "ai-qa-telemetry",
  "keyring",
@@ -29,12 +29,13 @@ dependencies = [
 
 [[package]]
 name = "ai-qa-agent-tauri"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "ai-qa-agent",
  "ai-qa-core",
  "ai-qa-symbolicator",
  "ai-qa-telemetry",
+ "anexo-core",
  "serde",
  "serde_json",
  "tauri",
@@ -43,7 +44,7 @@ dependencies = [
 
 [[package]]
 name = "ai-qa-core"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "ai-qa-agent",
  "ai-qa-telemetry",
@@ -53,7 +54,7 @@ dependencies = [
 
 [[package]]
 name = "ai-qa-symbolicator"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -61,7 +62,7 @@ dependencies = [
 
 [[package]]
 name = "ai-qa-telemetry"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "regex",
  "serde",
@@ -82,6 +83,10 @@ checksum = "0b5c1865780388bfa186411ab5f247819487fc4864c6e9c3106611fa347586e1"
 dependencies = [
  "alloc-no-stdlib",
 ]
+
+[[package]]
+name = "anexo-core"
+version = "1.0.0"
 
 [[package]]
 name = "anyhow"

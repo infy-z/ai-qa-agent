@@ -1,8 +1,9 @@
-"""AI QA Agent modular package (blueprint structure in Python).
+"""Anexo - Debug Agent Python engine package.
 
 Modules: contracts, crawl, rules, findings, persistence, platform,
-accessibility, coverage, reports. auditor.py + glass_app.py remain the
-compatibility entry points (CLI + Liquid Glass desktop UI).
+accessibility, coverage, reports, telemetry. Debugging scope only
+(websites, web applications, software); the Tauri sidecar in
+tauri-app/sidecar/main.py is the NDJSON v1 entry point.
 """
 from .contracts import (LIFECYCLE, MANUAL_REVIEW_TASKS, PRESETS,
                         SCHEMA_VERSION, fingerprint, normalize_route,

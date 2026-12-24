@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "product": "Anexo - Debug Agent",
+  "mode": "in_place_upgrade",
+  "pre_upgrade_inventory_complete": true,
+  "active_milestone": "M7",
+  "consecutive_failures": 0,
+  "max_retries_before_stop": 3,
+  "blocked_reason": null,
+  "milestones": {
+    "M0": {
+      "status": "verified",
+      "verified_at": "2026-12-24",
+      "notes": "gates passed locally"
+    },
+    "M1": {
+      "status": "verified",
+      "verified_at": "2026-12-24",
+      "notes": "anexo-core 51 tests pass; ring/drain/EWMA in telemetry crate; honest std-only, no rusqlite/rmcp crates"
+    },
+    "M2": {
+      "status": "verified",
+      "verified_at": "2026-12-24",
+      "notes": "gates passed locally"
+    },
+    "M3": {
+      "status": "verified",
+      "verified_at": "2026-12-24",
+      "notes": "OTLP :4318 + MCP :4319/mcp+stdio, PID /proc, run_capture, tail_log, non-web modes wired; cargo check+npm build pass"
+    },
+    "M4": {
+      "status": "verified",
+      "verified_at": "2026-12-24",
+      "notes": "multi-lang stack parser, blame, repro curl/playwright/HAR/issue in anexo-core tests"
+    },
+    "M5": {
+      "status": "verified",
+      "verified_at": "2026-12-24",
+      "notes": "BYOK configs/redacted preview/heuristic + Slack/Teams/Linear/GitHub payload builders, https honest error (no TLS crate)"
+    },
+    "M6": {
+      "status": "verified",
+      "verified_at": "2026-12-24",
+      "notes": "gates passed locally"
+    },
+    "M7": {
+      "status": "in_progress",
+      "verified_at": null,
+      "notes": "local gates pass; 4-platform release + repo rename pending GitHub auth (no push)"
+    }
+  }
+}

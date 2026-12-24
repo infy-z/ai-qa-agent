@@ -55,7 +55,7 @@ class RingBuffer:
 # ------------------------------------------------------------------- redaction
 _SECRET_PATTERNS = [
     # key=value / key: value secrets
-    (re.compile(r"(?i)\b(api[_-]?key|access[_-]?token|auth[_-]?token|"
+    (re.compile(r"(?i)\b(api[_-]?key|access[_-]?token|auth[_-]?token|token|"
                 r"password|passwd|secret|private[_-]?key|client[_-]?secret)"
                 r"(\s*[:=]\s*)(\S+)"), r"\1\2[REDACTED]"),
     # Authorization headers / bearer tokens
