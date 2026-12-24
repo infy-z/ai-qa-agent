@@ -27,3 +27,14 @@ describe("Anexo v1.0 frontend contracts", () => {
     expect(demoResult.issues[0].reproduction_steps?.length).toBeGreaterThan(0);
   });
 });
+
+import { missingRequired } from "./api";
+describe("dependency banner logic", () => {
+  it("flags only missing required deps, not optional", () => {
+    const r: any = { web_capture_ready: false, os: "linux", deps: [
+      { id: "sidecar", status: "ok" }, { id: "browser", status: "missing" },
+      { id: "python", status: "optional-missing" }] };
+    expect(missingRequired(r).map((d: any) => d.id)).toEqual(["browser"]);
+    expect(missingRequired(null)).toEqual([]);
+  });
+});

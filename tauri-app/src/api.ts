@@ -63,3 +63,14 @@ export const openReport = (path: string) =>
 export const startLocalServers = () => inTauri() ? invoke<any>("start_local_servers") : Promise.resolve({otlp:"http://127.0.0.1:4318",mcp:"http://127.0.0.1:4319/mcp",running:false,demo:true});
 export const runSoftware = (target:string) => inTauri() ? invoke<any>("run_software",{target}) : Promise.resolve({demo:true,target,stdout:"Desktop app runs the command / reads the PID locally."});
 export const tailLog = (path:string) => inTauri() ? invoke<any>("tail_log",{path}) : Promise.resolve({demo:true,path,lines:[]});
+
+export interface DepStatus { id: string; name: string; status: "ok" | "missing" | "optional-missing";
+  bundled: boolean; detail: string; required_for: string; install: string; }
+export interface DependencyReport { web_capture_ready: boolean; os: string; deps: DepStatus[]; }
+export const dependencyCheck = (): Promise<DependencyReport> =>
+  inTauri() ? invoke("dependency_check") : Promise.resolve({ web_capture_ready: false, os: "browser",
+    deps: [{ id: "browser", name: "Chrome / Edge / Brave / Arc / Chromium", status: "missing",
+      bundled: false, detail: "Browser preview cannot check this system — open the desktop app.",
+      required_for: "Web capture", install: "Install Google Chrome or Microsoft Edge." }] });
+export const missingRequired = (r: DependencyReport | null) =>
+  (r?.deps ?? []).filter(d => d.status === "missing");

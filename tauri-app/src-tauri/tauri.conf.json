@@ -49,7 +49,10 @@
     },
     "resources": {
       "../sidecar/audit_sidecar.py": "sidecar/audit_sidecar.py"
-    }
+    },
+    "externalBin": [
+      "binaries/anexo-sidecar"
+    ]
   },
   "plugins": {}
 }

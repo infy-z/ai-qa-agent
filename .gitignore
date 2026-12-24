@@ -20,3 +20,6 @@ tauri-app/crates/*/target/
 target/
 *.tsbuildinfo
 tauri-app/src-tauri/gen/
+
+# Built sidecar binaries (externalBin); .gitkeep only
+tauri-app/src-tauri/binaries/anexo-sidecar-*

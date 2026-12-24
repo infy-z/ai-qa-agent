@@ -197,12 +197,25 @@ fn sidecar_path(app: &tauri::AppHandle) -> std::path::PathBuf {
 #[tauri::command]
 async fn run_audit(app: tauri::AppHandle, state: State<'_, AppState>,
                    url: String, preset: String, max_pages: Option<u32>) -> Result<Value, String> {
-    let python = std::env::var("AI_QA_PYTHON").unwrap_or_else(|_| {
-        if cfg!(windows) { "python".into() } else { "python3".into() } });
-    let script = sidecar_path(&app);
-    let mut child = Command::new(&python).arg(&script)
+    // Bundled sidecar first (no system Python needed); dev fallback only.
+    let mut cmd = match sidecar_binary_path(&app) {
+        Some(bin) => { let mut c = Command::new(bin); c.arg("--legacy"); c }
+        None => {
+            let python = std::env::var("AI_QA_PYTHON").unwrap_or_else(|_| {
+                if cfg!(windows) { "python".into() } else { "python3".into() } });
+            let script = sidecar_path(&app);
+            if !script.exists() {
+                return Err("Anexo sidecar is missing from this package and no Python fallback was found. Reinstall Anexo from the official release, or install Python 3.11+ and Playwright (see Capabilities → System check).".into());
+            }
+            let mut c = Command::new(&python); c.arg(&script); c
+        }
+    };
+    if anexo_core::deps::find_browser().is_none() {
+        return Err("No Chrome / Edge / Brave / Arc / Chromium browser found. Install Google Chrome (google.com/chrome) or Microsoft Edge, then run again — Anexo uses your installed browser and never downloads one.".into());
+    }
+    let mut child = cmd
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
-        .spawn().map_err(|e| format!("Could not start Python audit sidecar ({python} {}): {e}", script.display()))?;
+        .spawn().map_err(|e| format!("Could not start Anexo sidecar: {e}"))?;
     *state.child_pid.lock().unwrap() = Some(child.id());
     let req = json!({"url": url, "preset": preset, "max_pages": max_pages});
     child.stdin.take().unwrap().write_all(format!("{req}\n").as_bytes()).map_err(|e| e.to_string())?;
@@ -228,6 +241,27 @@ async fn run_audit(app: tauri::AppHandle, state: State<'_, AppState>,
     let status = child.wait().map_err(|e| e.to_string())?;
     *state.child_pid.lock().unwrap() = None;
     result.ok_or_else(|| format!("Audit sidecar exited ({status}) without a result."))
+}
+
+#[tauri::command]
+fn dependency_check(app: tauri::AppHandle) -> Value {
+    let dev = sidecar_binary_path(&app);
+    let deps = anexo_core::deps::dependency_check(dev.as_deref());
+    let ready = anexo_core::deps::web_capture_ready(&deps);
+    json!({"web_capture_ready": ready, "os": std::env::consts::OS,
+        "deps": deps.iter().map(|d| json!({"id": d.id, "name": d.name, "status": d.status,
+            "bundled": d.bundled, "detail": d.detail, "required_for": d.required_for,
+            "install": d.install})).collect::<Vec<_>>()})
+}
+
+/// Bundled sidecar binary (Tauri externalBin, beside the executable);
+/// dev fallback: src-tauri/binaries/anexo-sidecar-<host-triple>.
+fn sidecar_binary_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
+    if let Some(p) = anexo_core::deps::bundled_sidecar() { return Some(p); }
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("binaries");
+    std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path())
+        .find(|p| p.file_name().map(|n| n.to_string_lossy().starts_with("anexo-sidecar")).unwrap_or(false))
+        .or_else(|| { let _ = app; None })
 }
 
 #[tauri::command]
@@ -269,7 +303,7 @@ pub fn run() {
             store_provider_key, delete_provider_key, preview_payload, redact,
             analyze_issues, slowest, parse_stack, regressions, request_tool,
             decide_tool, log_snapshot, run_audit,
-            list_projects, cancel_audit, export_report, open_report, start_local_servers, pid_info, run_software, tail_log])
+            list_projects, cancel_audit, export_report, open_report, dependency_check, start_local_servers, pid_info, run_software, tail_log])
         .run(tauri::generate_context!())
         .expect("error while running Anexo - Debug Agent");
 }

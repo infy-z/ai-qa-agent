@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { runAudit, analyzeIssues, cancelAudit, listProjects, exportReport, openReport, getProviders, inTauri, startLocalServers, runSoftware, tailLog } from "./api";
+import { runAudit, analyzeIssues, cancelAudit, listProjects, exportReport, openReport, getProviders, inTauri, startLocalServers, runSoftware, tailLog, dependencyCheck, missingRequired, type DependencyReport } from "./api";
 import { CATEGORIES, CONTACT, MODES, PRODUCT, SCREENS, type AuditResult, type Issue, type ModeId, type Screen } from "./types";
 import Logs from "./components/Logs/Logs";
 import Waterfall from "./components/Waterfall/Waterfall";
@@ -39,6 +39,7 @@ export default function App() {
   const [palette, setPalette] = useState(false);
   const [inspectorTab, setInspectorTab] = useState("Overview");
   const [telemetryTab, setTelemetryTab] = useState("Log Stream");
+  const [deps, setDeps] = useState<DependencyReport | null>(null);
   const [reportOpts, setReportOpts] = useState({ findings: true, evidence: true, code: true, redact: true });
   const bootRef = useRef(false);
 
@@ -48,9 +49,10 @@ export default function App() {
     setBootError("");
     setBootLines([inTauri() ? "Rust core connected" : "Browser preview — desktop core not attached", "Opening local workspace (SQLite)…"]);
     try {
-      const [proj] = await Promise.all([listProjects(), getProviders().catch(() => [])]);
+      const [proj, depReport] = await Promise.all([listProjects(), dependencyCheck().catch(() => null), getProviders().catch(() => [])]);
+      setDeps(depReport);
       setProjects(proj.projects ?? []);
-      setBootLines(l => [...l, "Workspace ready", "AI providers loaded (BYOK, OS keychain)", "OTLP 127.0.0.1:4318 · MCP 127.0.0.1:4319"]);
+      setBootLines(l => [...l, "Workspace ready", "AI providers loaded (BYOK, OS keychain)", "OTLP 127.0.0.1:4318 · MCP 127.0.0.1:4319", depReport ? (depReport.web_capture_ready ? "System check: sidecar + browser ready" : "System check: something needed for web capture is missing — see banner") : "System check unavailable"]);
       setBooted(true);
     } catch (e: any) {
       setBootError(String(e?.message ?? e));
@@ -151,6 +153,13 @@ export default function App() {
     </nav>
 
     <main className="canvas">
+      {missingRequired(deps).length > 0 && <section className="card dep-banner" role="alert">
+        <b>⚠ Web capture needs attention</b>
+        {missingRequired(deps).map(d => <p key={d.id} className="small">
+          <b>{d.name}:</b> {d.detail}<br /><span className="muted">{d.install}</span></p>)}
+        <div className="row tight"><button onClick={() => setScreen("Capabilities")}>Open system check</button>
+        <button onClick={() => dependencyCheck().then(setDeps).catch(() => {})}>Re-check</button></div>
+        <p className="muted small">Software, PID, log and OTLP modes work without these.</p></section>}
       {notice && <p className="notice" role="status">{notice}</p>}
       {error && <p className="error-text" role="alert">{error}</p>}
 
@@ -314,6 +323,18 @@ export default function App() {
       </section>}
 
       {screen === "Capabilities" && <>
+        <section className="card"><div className="row spread"><h2>System check</h2>
+          <button onClick={() => dependencyCheck().then(setDeps).catch(e => setError(String(e)))}>Re-check now</button></div>
+          <p className="muted small">Bundled in the package: Rust core, UI and the Python sidecar with the Playwright driver — no system Python needed.
+          Not bundled: your Chrome / Edge / Brave / Arc browser, which Anexo uses for web capture and never downloads.</p>
+          {(deps?.deps ?? []).map(d => <div key={d.id} className="row spread dep-row">
+            <span>{d.status === "ok" ? "✓" : d.status === "missing" ? "✕" : "○"} <b>{d.name}</b>
+              <span className="pill">{d.bundled ? "bundled" : "your system"}</span><br />
+              <small className="muted">{d.detail} · Needed for: {d.required_for}</small>
+              {d.status !== "ok" && <><br /><small>{d.install}</small></>}</span>
+            <span className={d.status === "ok" ? "pill" : "pill warn"}>{d.status}</span></div>)}
+          {!deps && <p className="muted">Checking…</p>}
+        </section>
         <section className="grid cards3">
           {[
             ["Local MCP Server", "127.0.0.1:4319/mcp + anexo-cli mcp — let your coding agent query findings directly.", `{"mcpServers":{"anexo":{"url":"http://127.0.0.1:4319/mcp"}}}`],
@@ -346,8 +367,8 @@ export default function App() {
         </div>
         <div className="row">
           <button onClick={() => copy(`${PRODUCT.name} v${PRODUCT.version}\n${navigator.userAgent}\ncore: ${inTauri() ? "tauri" : "browser-preview"}`)}>Copy diagnostic info</button>
-          <a className="btnlink" href="https://github.com/infy-z/debug-agent-ai/releases" target="_blank" rel="noreferrer">Release notes</a>
-          <a className="btnlink" href="https://github.com/infy-z/debug-agent-ai/issues" target="_blank" rel="noreferrer">Report a bug</a>
+          <a className="btnlink" href="https://github.com/infy-z/anexo-debug-agent/releases" target="_blank" rel="noreferrer">Release notes</a>
+          <a className="btnlink" href="https://github.com/infy-z/anexo-debug-agent/issues" target="_blank" rel="noreferrer">Report a bug</a>
         </div>
       </section>}
     </main>

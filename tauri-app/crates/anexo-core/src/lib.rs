@@ -12,3 +12,5 @@ pub mod delivery;
 pub mod byok;
 pub mod stack;
 pub mod debugpack;
+
+pub mod deps;

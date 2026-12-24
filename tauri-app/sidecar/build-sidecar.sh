@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 PY=python; "$PY" --version >/dev/null 2>&1 || PY=python3
-"$PY" -m pip install --quiet "pyinstaller>=6.11"
+"$PY" -m pip install --quiet "pyinstaller>=6.11" -r tauri-app/sidecar/requirements.txt
 "$PY" -m PyInstaller --noconfirm --clean tauri-app/sidecar/anexo-sidecar.spec
 TRIPLE="${1:-$(rustc -vV | sed -n 's/host: //p')}"
 EXT=""; case "$TRIPLE" in *windows*) EXT=".exe";; esac

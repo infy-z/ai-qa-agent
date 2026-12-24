@@ -171,3 +171,6 @@ td { padding: 6px 20px 6px 0; }
   .split { grid-template-columns: 1fr; }
   .title-target { display: none; }
 }
+.dep-banner { border-color: var(--sev-critical, #c0392b); }
+.dep-row { padding: 8px 0; border-top: 1px solid var(--border-default); align-items: flex-start; }
+.pill.warn { color: var(--sev-critical, #c0392b); }
