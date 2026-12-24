@@ -4,12 +4,12 @@
 
 **Anexo finds the failure, proves the root cause, and verifies the fix — locally.**
 
-[Download](https://github.com/infy-z/debug-agent-ai/releases) ·
+[Download](https://github.com/infy-z/anexo-debug-agent/releases) ·
 [Release notes](docs/RELEASE-v1.0.0.md) ·
 [Install guide](docs/INSTALL.md) ·
 [Changelog](CHANGELOG.md)
 
-[![Release](https://img.shields.io/github/v/release/infy-z/debug-agent-ai?label=release&color=8a7d5a)](https://github.com/infy-z/debug-agent-ai/releases)
+[![Release](https://img.shields.io/github/v/release/infy-z/anexo-debug-agent?label=release&color=8a7d5a)](https://github.com/infy-z/anexo-debug-agent/releases)
 [![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20Silicon%20·%20macOS%20Intel%20·%20Linux-2a2f37)](#download)
 [![Stack](https://img.shields.io/badge/Tauri%202%20·%20React%2019%20·%20Rust-2a2f37)](#architecture)
 [![Licence](https://img.shields.io/badge/MIT-2a2f37)](LICENSE)
@@ -59,7 +59,7 @@ Three domains, one core: **websites**, **web applications**, and **software**
 
 ## Quick start
 
-1. Download your platform package from [Releases](https://github.com/infy-z/debug-agent-ai/releases).
+1. Download your platform package from [Releases](https://github.com/infy-z/anexo-debug-agent/releases).
 2. Open Anexo and pick a target — URL, live browser, process, or log file.
 3. Run. Capture streams live; logs cluster as they arrive.
 4. Open a finding for exact location, evidence, cause and the fix pack.
