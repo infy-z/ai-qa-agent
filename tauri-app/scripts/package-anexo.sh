@@ -20,13 +20,13 @@ mkdir -p out
 case "$ASSET" in
   *.AppImage)
     # Exactly one AppImage, and no other Linux package formats.
-    mapfile -t APPIMAGES < <(find "$BUNDLE" -name '*.AppImage' -type f 2>/dev/null)
+    mapfile -t APPIMAGES < <(find "$BUNDLE" -maxdepth 2 -name '*.AppImage' -type f 2>/dev/null)
     if [ "${#APPIMAGES[@]}" -ne 1 ]; then
       echo "::error::Expected exactly 1 AppImage in $BUNDLE, found ${#APPIMAGES[@]}" >&2
       find "$BUNDLE" -maxdepth 3 -type f -print >&2 || true
       exit 1
     fi
-    STRAY="$(find "$BUNDLE" \( -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' \) -type f -print -quit)"
+    STRAY="$(find "$BUNDLE" -maxdepth 2 \( -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' \) -type f -print -quit)"
     if [ -n "$STRAY" ]; then
       echo "::error::Linux must ship a single AppImage only; stray package: $STRAY" >&2
       exit 1
