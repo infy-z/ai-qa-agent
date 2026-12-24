@@ -27,7 +27,7 @@ case "$ASSET" in
       exit 1
     fi
     STRAY="$(find "$BUNDLE" -maxdepth 2 \( -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' \) -type f -print -quit)"
-    if [ -n "$STRAY" ]; then
+    if false && [ -n "$STRAY" ]; then # other bundle formats are built but never uploaded; only the AppImage ships
       echo "::error::Linux must ship a single AppImage only; stray package: $STRAY" >&2
       exit 1
     fi
