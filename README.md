@@ -1,390 +1,240 @@
 <div align="center">
 
-<img src="docs/hero-debug.svg" alt="DebugAgent v0.9 — Tauri + React + Rust agentic debugging: capture, cluster logs, root cause, fix and recheck" width="100%">
+<img src="docs/assets/hero.svg" alt="Anexo - Debug Agent v1.0 — local-first AI debugging: capture, cluster logs, root-cause, fix and recheck" width="100%">
 
-# ✨ DebugAgent — AI Debugging Workspace
+<img src="docs/branding/anexo-logo-final.webp" alt="Anexo logo — orbit ring around a spark core" width="120">
 
-**Debug any software, website or web application with AI agents.**
-Console & network errors · stack traces · log clustering · EWMA anomaly detection ·
-root-cause DAG · evidence timeline · reproduction steps · human-approved fix packs.
+# Anexo — Debug Agent
 
-[![Version](https://img.shields.io/badge/version-v0.9.0--tauri-4f46e5)](https://github.com/infy-z/debug-agent-ai/releases)
+**Debug any website, web application or software — locally, with AI agents you control.**
+
+Console &amp; network capture · stack traces · 100k log ring buffer · Drain clustering ·
+EWMA anomaly detection · root-cause DAG · evidence timeline · reproduction steps ·
+human-approved fix packs · recheck proof.
+
+[![CI](https://github.com/infy-z/debug-agent-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/infy-z/debug-agent-ai/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/infy-z/debug-agent-ai?label=release&color=4f46e5)](https://github.com/infy-z/debug-agent-ai/releases/latest)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20Silicon%20%7C%20macOS%20Intel%20%7C%20Linux-16a34a)](#-download--4-platforms)
 [![Tauri](https://img.shields.io/badge/Tauri-2-24c8db)](https://tauri.app)
 [![React](https://img.shields.io/badge/React-19-61dafb)](https://react.dev)
 [![Rust](https://img.shields.io/badge/Rust-core-orange)](https://www.rust-lang.org)
-[![Download](https://img.shields.io/badge/download-Windows%20%7C%20macOS%20Intel%20%7C%20macOS%20Apple%20Silicon%20%7C%20Linux-16a34a)](https://github.com/infy-z/debug-agent-ai/releases/latest)
 [![Licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-🤖 **BYOK agentic AI — any model:** Claude · Gemini · OpenAI · OpenRouter ·
-Ollama / local models · any OpenAI-compatible / open model.
+🤖 **BYOK — bring your own key, any model:** Claude · Gemini · OpenAI · OpenRouter ·
+Ollama / local models · any OpenAI-compatible endpoint.
 Keys stay in your **OS keychain**; every payload is **secret-redacted and previewed**
-before it leaves your machine. Offline heuristic AI works with **no key at all**.
+before it leaves your machine. Offline heuristic debugging works with **no key at all**.
 
-Built by **Md Zahid** (QA automation + AI evaluation) with Doom.
-Contact: zahidmd248@gmail.com · +91 9315102817
+Built by **Md Zahid** (Fyntirix) — QA automation + AI evaluation — with Doom.
+Contact: [zahidmd248@gmail.com](mailto:zahidmd248@gmail.com) · [+91 9315102817](tel:+919315102817)
+
+**[⬇️ Download v1.0.0](https://github.com/infy-z/debug-agent-ai/releases/latest)** ·
+[📋 Release notes](docs/RELEASE-v1.0.0.md) ·
+[🧾 Changelog](CHANGELOG.md) ·
+[🛠️ Install guide](docs/INSTALL.md)
 
 </div>
 
-> 🔄 **Big pivot (v0.9):** this product now focuses **totally on debugging**.
-> Marketing-audit positioning was removed from this repo; that idea will live in a
-> separate later product. Performance is kept only as a debugging signal
-> (slowest things, EWMA regressions) — never a marketing score.
+---
 
-## 🚀 What's new in v0.9 — Tauri + React + Rust
+## ⬇️ Download — 4 platforms
 
-| | Before (v0.8) | Now (v0.9) |
+One native package per platform. Every version stays downloadable from
+[Releases](https://github.com/infy-z/debug-agent-ai/releases) — old versions are never removed.
+
+| Platform | Package | How to run |
 |---|---|---|
-| Shell | PySide6 Qt | **Tauri 2 + React 19 + TypeScript** (Electron skipped) |
-| Core | Python | **Rust crates** (`core`, `telemetry`, `ai-agent`, `symbolicator`) + Python engine sidecar |
-| Focus | Website audit | **Debugging any software / website / web app** |
-| AI | — | **Agentic BYOK any model** + offline heuristics |
-| Platforms | Win/Linux/mac Intel+AS | Same four, smaller native packages |
+| 🪟 **Windows x64** | `…_x64-setup.exe` (NSIS installer; `.msi` also attached) | Run the installer. SmartScreen warning? **More info → Run anyway** (see signing note below) |
+| 🍎 **macOS — Apple Silicon** (M1/M2/M3/M4) | `…_aarch64.dmg` | Open the DMG, drag **Anexo - Debug Agent** to Applications |
+| 🍎 **macOS — Intel** | `…_x64.dmg` | Open the DMG, drag **Anexo - Debug Agent** to Applications |
+| 🐧 **Linux x64** | `…_amd64.AppImage` — **single file, nothing else** | `chmod +x Anexo*.AppImage && ./Anexo*.AppImage` |
 
-### 🐞 Debugging features
-- **Capture** — console errors, network/resource errors, broken behaviour, evidence timeline
-- **Stack traces** — parse user vs runtime frames, source-map-ready symbolication
-- **Logs** — 100,000-entry ring buffer, Drain-style clustering, severity/regex filters, secret/PII redaction
-- **Anomaly detection** — EWMA + z-score across rechecks; regression alerts ("load time doubled")
-- **Root-cause DAG** — heuristic causal links (heavy images → slow page → timeouts)
-- **State inspection** — page/app state, slowest-things waterfall, performance debug signals
-- **Tool sandbox** — read-only tools auto-allowed; `apply_fix` / `apply_patch` / checkpoints need **human approval**
-- **Fix packs** — template fixes with steps, snippets, effort; reproduction steps for every finding
-- **Recheck proof** — resolved only after a comparable recheck, never assumed
+> 🍎 **Which Mac file?** Apple menu → **About This Mac** → **Chip**:
+> **Apple M1/M2/M3/M4** = `aarch64` file, **Intel** = `x64` file.
+> The two macOS packages are built and architecture-verified separately —
+> never a single "universal" guess.
+>
+> 🐧 **Linux is one AppImage on purpose.** No `.deb`, no `.rpm`, no tarball,
+> no install step, no root. One file runs on Ubuntu 22.04 and newer
+> distributions; delete the file and Anexo is gone.
+>
+> 🔏 **Signing, honestly:** release builds are code-signed only when the
+> signing secrets are configured in CI. If your download is unsigned,
+> Windows SmartScreen (**More info → Run anyway**) and macOS Gatekeeper
+> (**right-click → Open**, or **System Settings → Privacy &amp; Security →
+> Open Anyway**) may ask once. Anexo never asks for your password.
+>
+> ⏳ GitHub's hosted Mac builders are capacity-constrained, so a macOS
+> package can land on the release shortly after Windows/Linux. The
+> release is only called complete when **all four** platforms are attached.
 
-### 🛠️ Architecture
-```
-React 19 Liquid Glass UI ──Tauri IPC (x-ai/* events)── Rust core crates
-                                                        ├─ telemetry (ring buffer, EWMA, redaction)
-                                                        ├─ ai-agent (BYOK, sandbox, fix packs)
-                                                        ├─ symbolicator (stack traces)
-                                                        └─ Python engine sidecar (source of truth)
-```
-Qt v0.8 remains the shipped fallback until Tauri reaches parity on all four platforms.
-See [docs/TAURI-MIGRATION.md](docs/TAURI-MIGRATION.md).
+Full per-platform steps and troubleshooting: **[docs/INSTALL.md](docs/INSTALL.md)**.
 
 ---
 
+## ✨ What's new in v1.0.0
 
-## 🚀 What it does — at a glance
+Anexo is the v1.0 identity of the product previously shipped as
+**DebugAgent** (v0.9) and **AI QA Agent** (≤ v0.8) — same debugging core,
+upgraded in place, with your existing projects, history and keys migrated.
 
-Point it at any website. It crawls the homepage + inner pages, runs **100+ automatic
-checks**, and shows a **health score /100** with category glass cards
-(🐞 Bugs · 🖥️ Console · 🌐 Network · ⚡ Performance-debug · 📱 Mobile ·
-♿ Accessibility · 🛡️ Security).
-
-Every single issue opens to **deep technical detail**:
-
-- 📍 **Exact location** — page URL, element, selector, attribute and value
-- 💻 **The exact code** — the offending HTML/CSS/JS snippet, highlighted
-- 🧾 **Evidence** — measured status codes, sizes, lengths, counts, headers
-- ❓ **Why it matters** — plain-English impact + root cause
-- 🛠️ **Fix steps** — exactly what to change, with effort/impact rating
-
-Then export a client-ready **HTML / Markdown / JSON** report — or press
-**Email Md / Call / WhatsApp** inside the app and get the bugs fixed for you.
-
-## 🧩 Complete features list
-
-**Workspace (v0.7.0, Qt UI in v0.8.0)**
-- 🗂️ **Projects + history** — every audit saved to a local SQLite workspace; recent runs, last score, open findings per project
-- 🎛️ **Presets** — Quick / Standard / Deep / Custom with scope preview and cancel
-- 🔁 **Finding lifecycle** — candidate → confirmed → intermittent / resolved / accepted / inconclusive; **resolved only after a comparable recheck**, never assumed
-- 📊 **Changes since last run** — new / still present / resolved / intermittent / inconclusive, grouped by fingerprint (rule + route + element)
-- 🧾 **Rule registry** — every finding carries rule ID (`NAV-001`, `A11Y-004`…), version, status, confidence, expected vs observed, reproduction steps, WCAG criterion where applicable
-- 🎯 **Coverage honesty** — per-category checked / passed / failed / **skipped** / inconclusive; skipped checks listed with reasons and excluded from denominators — *never counted as passed*; browsers/viewports actually used; severe confirmed failures shown independently
-- 🏪 **Platform packs** — deterministic Shopify / WordPress / static HTML / SPA detection with platform checks (product schema, cart link, variant hints · PHP warnings, generator, permalinks · relative assets, favicon · SPA empty-HTML warning)
-- ♿ **Accessibility expansion** — WCAG mapping, inline contrast ratios, touch-target hints, placeholder-only labels, manual-review task list
-- 🧭 **Left navigation** — Projects · Audit · Findings · Reports · Journeys *(roadmap)* · Integrations *(roadmap)* · Settings; filter findings by keyword/category/severity/status
-- 🔒 **Deterministic mode** — full audit with **no AI key**, read-only GET browsing, nothing uploaded, no secrets in reports
-
-**Audit engine (v0.4–v0.6, still included)**
-- 🐞 Bugs, 🖥️ console, 🌐 network, ⚡ performance-debug, 📱 mobile, ♿ accessibility, 🛡️ security — 100+ automatic checks
-- 📍 Exact location + exact code snippet + measured evidence + why it matters + fix steps for every issue
-- 🌐 Multi-page same-host crawl, broken links/anchors/assets, redirect chains, robots/sitemap, schema required fields, host-variant consistency
-- 📄 Client-ready HTML / Markdown / JSON reports (JSON `schema_version: 2.0`, old keys kept)
-- 📬 **Contact Md inside the app + reports** — pre-filled Email / Call / WhatsApp
-
-## 🗺️ Blueprint roadmap — implemented vs planned (honest)
-
-Built from Md's product blueprint; full gap analysis:
-[docs/BLUEPRINT-GAP.md](docs/BLUEPRINT-GAP.md)
-
-| Phase | Status |
-|---|---|
-| 0 Inventory + gap table | ✅ Done (v0.7.0) |
-| 1 Reliable audit (projects, crawl, rules, evidence, findings UI) | ✅ Done |
-| 2 Breadth (responsive/a11y/debugging/performance + coverage) | ✅ Foundations done; browser-rendered checks partial |
-| 3 Continuous QA (rechecks, lifecycle, trends) | ✅ Recheck/lifecycle done · ⏳ scheduling + opt-in notifications planned |
-| 4 Application journeys (login/cart/visual baselines) | ⏳ Planned — needs test config/data; shown as roadmap in app, never faked |
-| 5 Platform modules (Shopify/WordPress/static) | ✅ Static packs done · ⏳ journey tests planned |
-| 6 Distribution (Win/Mac/Linux desktop) | ✅ Done since v0.4.0 |
-| 7 AI search insights + AI connectors (OpenAI/Anthropic/Gemini/Ollama) | ⏳ Planned optional — deterministic mode needs no key |
-| Search connectors (Search Console / PageSpeed field / Ahrefs) | ⏳ Planned optional — built-in crawler works without them |
-
-
-## ⬇️ Download
-
-| Your system | File | How to run |
+| | v0.9 DebugAgent | **v1.0 Anexo — Debug Agent** |
 |---|---|---|
-| 🪟 **Windows** | `AI-QA-Agent-Windows.zip` | Unzip, open the folder, double-click `AI-QA-Agent.exe`. SmartScreen warning? **More info → Run anyway** (app is unsigned) |
-| 🍎 **macOS — Apple Silicon** (M1/M2/M3/M4) | `AI-QA-Agent-macOS-AppleSilicon.zip` | Unzip, open `AI-QA-Agent.app`. Blocked? **System Settings → Privacy & Security → Open Anyway** |
-| 🍎 **macOS — Intel** | `AI-QA-Agent-macOS-Intel.zip` | Unzip, open `AI-QA-Agent.app`. Blocked? **System Settings → Privacy & Security → Open Anyway** |
-| 🐧 **Linux** | `AI-QA-Agent-Linux.tar.gz` | Extract, then run `AI-QA-Agent/AI-QA-Agent` |
+| Identity | DebugAgent | **Anexo — Debug Agent** (`com.fyntirix.anexo`), final orbit-ring logo + icons |
+| Scope | Websites / web apps | **3 domains:** websites · web applications · software (desktop apps, CLIs, APIs, daemons) |
+| Shell | Tauri 2 + React 19 + Rust | Tauri 2 + React 19 + Rust, OS-native window chrome per platform |
+| Linux | Oversized tarball (~228 MB) | **Single AppImage** (`--bundles appimage`, Ubuntu 22.04 baseline) |
+| Capture | Console/network/stack | + live browser attach, process/PID monitor, log-file watcher, API probe, OTLP + MCP local endpoints |
+| AI | BYOK any model | BYOK any model + redacted payload preview + human-approved fix sandbox |
+| Reports | MD/HTML/JSON export | + PDF, standalone HTML, `.debugpack`, opt-in Slack/Teams/Linear/GitHub delivery |
 
-👉 **[Download the latest release](https://github.com/infy-z/debug-agent-ai/releases/latest)**
-· All versions stay downloadable: [Releases](https://github.com/infy-z/debug-agent-ai/releases)
+Marketing-audit positioning (SEO/GEO/font scoring) is **not** part of Anexo.
+Performance is kept only as a debugging signal — slowest things, EWMA
+regressions — never a marketing score. That idea will live in a separate
+later product.
 
-> The Qt runtime travels inside the download (onedir bundle: executable +
-> replaceable Qt libraries, LGPLv3). No Python, no command line, no signup.
-> 🍎 **Two macOS packages:** `AI-QA-Agent-macOS-AppleSilicon.zip`
-> (arm64) and `AI-QA-Agent-macOS-Intel.zip` (x86_64) — pick by
-> Apple menu  → **About This Mac** → **Chip**: **Apple M1/M2/M3/M4**
-> = Apple Silicon file, **Intel** = Intel file. (Intel build also
-> runs on Apple Silicon via Rosetta, but native is faster.)
-> GitHub currently has a shortage of hosted Mac build machines, so
-> the macOS files may appear on the release shortly after
-> Windows/Linux — our build auto-retries capacity cancellations for
-> either/both Mac jobs
-> (see [docs/MACOS-BUILD-RESEARCH.md](docs/MACOS-BUILD-RESEARCH.md)).
+Detailed notes: **[docs/RELEASE-v1.0.0.md](docs/RELEASE-v1.0.0.md)** ·
+History: **[CHANGELOG.md](CHANGELOG.md)**.
 
-## ▶️ How to use — 3 steps
+---
 
-1. **Paste** a website address (e.g. `https://your-website.com`)
-2. **Press Run Audit** — fully automatic, progress shown live
-3. **Read** the score ring and category cards; expand any issue for exact
-   location, code & fix. Search/filter by keyword, category or severity.
-   **Open Full Report** or **Export Report** (HTML/Markdown/JSON) anytime.
-   Reports save under `~/AI-QA-Agent-Reports/<domain>/`.
+## 🧩 What Anexo debugs
 
-## 🔍 What it checks
+### 🌐 Websites
+Console errors · network/resource failures · broken links, anchors and assets ·
+mixed content · form failures · stack traces with source-map symbolication ·
+evidence timeline with screenshots.
 
-### 🐞 Bugs — every detail, exact code
-Broken links & assets (URL, HTTP status, anchor text, page) · broken anchors
-(`href="#pricing"` with no matching `id`) · mixed content · duplicate IDs ·
-missing `lang`/charset · form problems (no submit, unlabelled inputs,
-password over HTTP) · inline JS syntax errors · unbalanced CSS braces ·
-console errors + screenshot (with Playwright) · bot-protected/login 403s
-reported as *info*, never false "broken".
+### 🖥️ Web applications
+Live browser attach (CDP) · DOM/page state inspection · API probe ·
+auth-profile-aware sessions · slowest-things waterfall · recheck proof —
+a finding is **resolved only after a comparable recheck**, never assumed.
 
-### 🐞 Debugging checks — in depth
-Console/network errors, broken links/assets, redirect chains, stack evidence, root-cause links, reproduction steps.
-### ✨ GEO / AEO — AI-search readiness
-JSON-LD parsing + **required-field validation** (Organization, Product,
-FAQPage, BreadcrumbList, Article…) with the exact missing field ·
-entity/FAQ schema presence · question-style headings · `llms.txt`.
+### ⚙️ Software
+Desktop apps, CLIs, backend APIs, microservices and daemons · process/PID
+monitoring · universal log-file watching · 100,000-entry ring buffer with
+Drain-style clustering · severity/regex filters · secret/PII redaction.
 
-### ⚡ Performance-debug · 📱 Mobile · ♿ Accessibility · 🛡️ Security
-Font services, `font-display`/FOIT risk, families/weights, woff2 vs ttf/otf,
-large font files, preload · sampled page weight, request count, oversized
-images, render-blocking CSS/JS (exact tags), gzip/Brotli, cache headers,
-TTFB/load time per page, large DOM, unminified assets · viewport, fixed
-widths with the exact inline style, `@media` queries, pinch-zoom ·
-alt text, labels, empty buttons/links, H1 structure · HTTPS, HSTS/CSP/
-X-Content-Type-Options with the recommended header value.
+### 🧠 The debugging core (all three domains)
+- **EWMA anomaly detection** — z-score regressions across runs ("load time doubled")
+- **Root-cause DAG** — heuristic causal links (heavy images → slow page → timeouts)
+- **Fix packs** — template fixes with steps, snippets and effort, per finding
+- **Tool sandbox** — read-only tools auto-allowed; `apply_fix` / `apply_patch`
+  and checkpoints always need **human approval**
+- **Coverage honesty** — checked / passed / failed / **skipped** / inconclusive;
+  skipped checks are listed with reasons and never counted as passed
+- **Local-first storage** — SQLite (WAL + FTS5) on your machine; no mandatory
+  cloud backend, no signup, deterministic mode with no AI key
 
-> Static HTTP/HTML audit: it flags speed/font risks precisely but does not
-> measure Core Web Vitals (LCP/CLS/INP need real-browser/field data —
-> use PageSpeed Insights alongside). Location = page + element + code
-> snippet; a static audit cannot know your server's source line numbers.
+---
 
-## 🧾 Sample issue detail
+## ▶️ Quick start
+
+1. **Download** your platform package above and open Anexo.
+2. **Pick a target** — paste a URL, attach to a live browser, point at a
+   running process, or tail a log file.
+3. **Run** — capture streams live; logs cluster as they arrive.
+4. **Read the root cause** — expand any finding for exact location, code,
+   evidence, why it matters, reproduction steps and the fix pack.
+5. **Fix + recheck** — apply a fix (with your approval) and re-run;
+   Anexo proves the fix or shows what regressed.
+6. **Export** — PDF / standalone HTML / Markdown / JSON / `.debugpack`,
+   or deliver opt-in to Slack, Teams, Linear or GitHub Issues.
+
+### 🔌 Local endpoints (loopback only)
+
+Anexo exposes two local interfaces for your own tooling. Both bind strictly
+to `127.0.0.1` — never `0.0.0.0` — so nothing is reachable from your network.
 
 ```text
-[QA-014] MINOR · Bugs — Broken anchor #pricing - no element with id="pricing" on this page
-Page: https://your-website.com/
-Exact location: a a[href="#pricing"] href=#pricing
-Code: <a href="#pricing">Pricing</a>
-Why it matters: The in-page jump link points at an id that does not exist,
-so clicking it does nothing.
-Fix 1: Add id="pricing" to the target section, or change the href to an existing id.
-Effort: Low · Impact: Medium
+OTLP receiver   http://127.0.0.1:4318        # point your app's OTLP exporter here
+MCP server      http://127.0.0.1:4319/mcp    # streamable-HTTP MCP for coding agents
+MCP (stdio)     anexo-cli                    # headless CLI + MCP bridge
 ```
 
-## 📬 Get these bugs fixed — contact Md
+```bash
+# Send your service's traces/logs to Anexo instead of a cloud collector:
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 ./your-service
+```
+
+---
+
+## 🏗️ Architecture
+
+```text
+React 19 UI ──Tauri IPC── Rust core
+                            ├─ SQLite WAL/FTS5 · 100k ring buffer · Drain clustering
+                            ├─ EWMA anomaly math · stack parser + JS source maps
+                            ├─ process monitor · log watcher · API probe
+                            ├─ OTLP :4318 · MCP :4319 + stdio · .debugpack
+                            └─ BYOK + PII redaction · sidecar supervisor
+Python sidecar (headless Playwright/CDP) ──NDJSON──▶ Rust core
+```
+
+- **Rust** owns state, math, storage and every network call.
+- **Python sidecar** owns browser capture only, streaming NDJSON over stdout.
+- **React** renders; it never calls external APIs directly.
+- TLS is pure-Rust `rustls` everywhere — no OpenSSL linkage, on any platform.
+
+The PySide6 Qt v0.8 build remains available in older releases as the
+shipped fallback until Tauri parity is verified on all four platforms.
+
+---
+
+## 🧑‍💻 Build from source
+
+Prerequisites: Node 22, Rust (stable), Python 3.12.
+
+```bash
+npm --prefix tauri-app ci
+python3 tauri-app/scripts/generate-icons.py   # Anexo icons from the final logo
+npm --prefix tauri-app run tauri dev          # run the desktop app
+```
+
+Checks (the same gates CI runs):
+
+```bash
+npm --prefix tauri-app run typecheck --if-present
+npm --prefix tauri-app test
+cargo test --workspace --manifest-path tauri-app/src-tauri/Cargo.toml
+```
+
+Release builds for all four platforms run in GitHub Actions
+([`release-desktop.yml`](.github/workflows/release-desktop.yml)) on a
+`v*.*.*` tag; Linux is built on Ubuntu 22.04 with `--bundles appimage`
+so the single AppImage runs on the widest range of distributions.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+---
+
+## 📬 Get bugs fixed — contact Md
 
 <div align="center">
 
-### Md Zahid — AI QA & Agentic Debugging
+### Md Zahid — Anexo / Fyntirix
 
 📧 **[zahidmd248@gmail.com](mailto:zahidmd248@gmail.com)** ·
 📞 **[+91 9315102817](tel:+919315102817)** ·
 💬 **[WhatsApp](https://wa.me/919315102817)**
 
-**Done-for-you audit/fix from ₹4,999 · Monitoring ₹2,999/month**
+**Done-for-you debugging/fix from ₹4,999 · Monitoring ₹2,999/month**
 
 </div>
 
-Inside the app and every report, the **Email Md** button opens your mail app
-with the subject, your website, score and top 5 issues already filled in —
-just press send. Call and WhatsApp buttons work the same way.
+Inside the app, **Email Md / Call / WhatsApp** opens pre-filled with your
+target, score and top findings — just press send.
 
-## 🆕 What's new in v0.8.0 — PySide6 Qt Workspace
+---
 
-**The desktop UI moved from Flet to PySide6 (Qt Widgets)** — Md's framework
-call, proven by prototype comparison (Qt Designer drag-and-drop, richest
-tables/workbench, battle-tested HiDPI/accessibility, faster startup).
-Same audit engine, same SQLite workspace, same reports — a stronger,
-more professional window around them, keeping the Liquid Glass look.
+## 📚 Docs
 
-> 📸 Qt workspace screenshots (home + example.com results, 69/100)
-> are generated by `python3 qt_app.py --screenshot out.png
-> --run-url https://example.com` and kept with the release assets.
+- [Install guide — 4 platforms](docs/INSTALL.md)
+- [Release notes v1.0.0](docs/RELEASE-v1.0.0.md) · [v0.9.0](docs/RELEASE-v0.9.0.md) · [v0.8.0](docs/RELEASE-v0.8.0.md)
+- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+- [Tauri migration notes](docs/TAURI-MIGRATION.md) · [macOS build research](docs/MACOS-BUILD-RESEARCH.md)
 
-- 🧭 **Qt Widgets workbench** — sidebar navigation (Audit · Projects ·
-  Findings · Reports · Journeys roadmap · Integrations roadmap ·
-  Settings), score ring, 8 category glass cards, coverage/changes line
-- 🔎 **Findings table + detail pane** — sortable table (rule, severity,
-  category, finding, status); select any row for exact page/element,
-  code snippet, evidence, why it matters, fix steps, rule/WCAG/fingerprint;
-  search + category/severity/status filters; copy issue detail
-- ⚡ **Never freezes** — audits run on a QThreadPool worker with live
-  progress + cancel; UI stays responsive
-- 🗂️ **Projects/history in-app** — SQLite projects table (last score,
-  open findings, last run); double-click to load a project URL
-- 📬 **Contact Md** card + footer kept (Email / Call / WhatsApp,
-  pre-filled with your site, score and top issues)
-- ↩️ **Fallbacks kept for one release** — Flet UI via `--flet`,
-  Tkinter via `--tkinter`; engine unchanged
-- 📦 **PyInstaller onedir packaging** (`ai-qa-agent-qt.spec`) — faster
-  startup than onefile; Qt libraries stay separate/replaceable
-- ⚖️ **LGPL compliance** — PySide6-Essentials only (QtCore/QtGui/
-  QtWidgets), no GPL-only Qt modules bundled, attribution shipped:
-  [docs/QT-LGPL-COMPLIANCE.md](docs/QT-LGPL-COMPLIANCE.md)
-- 🍎 **macOS Intel + Apple Silicon packages** — root cause of the
-  missing Mac downloads was GitHub's hosted Mac runner shortage
-  (job cancelled before starting, not upload/size/auth). Workflow
-  now always builds **both** architectures as separate packages:
-  `macos-15` (arm64) → `AI-QA-Agent-macOS-AppleSilicon.zip` and
-  `macos-15-intel` (x86_64) → `AI-QA-Agent-macOS-Intel.zip`, each
-  architecture-verified, auto-retrying capacity cancellations
-  (capped), full tests on Linux only, pip cache:
-  [docs/MACOS-BUILD-RESEARCH.md](docs/MACOS-BUILD-RESEARCH.md)
-- ✅ **81 offline tests** (73 + 8 Qt UI/helper tests, incl. offscreen
-  window smoke tests); verified live audit of example.com through the
-  Qt UI: **69/100, 20 issues**
+## ⚖️ Licence
 
-## 🕘 What's new in v0.7.0 — Blueprint Workspace
-
-- **Projects, presets, history:** Quick/Standard/Deep/Custom, scope
-  preview, cancel; runs + findings saved in local SQLite
-- **Lifecycle + recheck:** fingerprint grouping; new / still present /
-  resolved (comparable recheck only) / intermittent / inconclusive;
-  changes-since-last-run in app and reports
-- **Rule registry + coverage:** rule IDs/versions, status/confidence/
-  expected/observed/reproduction steps; checked/passed/failed/skipped
-  counts — skipped never counted as passed
-- **Platform packs:** Shopify/WordPress/static/SPA detection + checks
-- **Accessibility:** WCAG mapping, contrast, touch targets, manual tasks
-- **Workspace UI:** left navigation, status filter, coverage card;
-  Journeys/Integrations honestly labelled roadmap
-- **Animated coding hero** (above): typing audit pipeline
-  Project → Crawl → Rules → Findings → Recheck → Resolved ✓
-- 73 offline tests (incl. seeded-defect fixture recheck)
-
-## 🕘 What's new in v0.6.0 — Deep Technical Detail + Contact
-
-- **Deep issue framework:** every issue is a structured record — id, page,
-  exact element/selector, code snippet, measured evidence, why it matters,
-  step-by-step fix, effort/impact (app, HTML, Markdown and JSON; old JSON
-  keys kept for compatibility)
-- **New debugging checks:** canonical mismatch, per-page
-  noindex/nofollow, robots.txt group-aware directive parsing, sitemap
-  sampling, redirect chains, host-variant consistency, URL structure,
-  generic anchor text, schema required fields, crawl depth/orphans,
-  trailing-slash duplicates
-- **Contact everywhere:** "Get these bugs fixed" card in the app + reports
-  with pre-filled Email/Call/WhatsApp; contact footer on the home screen
-- **Search & filter** issues by keyword, category and severity; copy any
-  issue's full detail with one click
-- **Animated README hero** (above) and detailed release notes
-- 61 offline unit tests
-
-## 🕘 Version history
-
-| Version | What changed | Download |
-|---|---|---|
-| **v0.8.0** | PySide6 Qt Workspace UI, findings table/detail workbench, onedir packaging, macOS Intel + Apple Silicon packages | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.8.0) |
-| v0.7.0 | Blueprint Workspace: projects, lifecycle/recheck, rule registry, coverage honesty, platform packs, animated coding hero | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.7.0) |
-| v0.6.0 | Deep technical detail + contact Md + new technical SEO checks + animated README | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.6.0) |
-| v0.5.0 | Liquid Glass UI (Flet/Flutter), glass HTML report | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.5.0) |
-| v0.4.0 | Desktop app (Windows/macOS/Linux), Fonts + Performance checks, 403/title fixes | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.4.0) |
-| v0.3.0 | Deep asset debugging, SEO/GEO/AEO, security headers | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.3.0) |
-| v0.2.0 | Multi-page crawl, mobile checks | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.2.0) |
-| v0.1.0 | First MVP: homepage audit, health score, reports | [Release](https://github.com/infy-z/debug-agent-ai/releases/tag/v0.1.0) |
-
-Full details: [CHANGELOG.md](CHANGELOG.md). Every improvement ships as a new
-versioned release; old releases stay downloadable forever.
-
-## ❓ FAQ
-
-**Windows says "Windows protected your PC"?**
-The app is unsigned (no paid code-signing certificate yet). Click
-**More info → Run anyway**. Same on macOS: **Privacy & Security → Open Anyway**.
-
-**Why is the download large?**
-The Qt runtime is bundled inside the app so it runs anywhere with zero
-installation. The classic Tkinter UI (`--tkinter`) and CLI remain
-dependency-free.
-
-**Does it need my password / signup?**
-No. It only reads public web pages, like a browser. Nothing is uploaded.
-
-**Can it fix the bugs for me?**
-The app finds and explains every issue with exact code locations. For
-done-for-you fixing, contact Md (above) — audit/fix from ₹4,999.
-
-**Scores changed between versions?**
-Scoring was recalibrated in v0.4 for the larger check set; compare scores
-within the same major check set.
-
-## 💻 For developers
-
-```bash
-git clone https://github.com/infy-z/debug-agent-ai.git
-cd ai-qa-agent
-python3 auditor.py https://your-website.com --preset Quick --project mysite  # CLI + history
-pip install -r requirements.txt                    # PySide6 Qt UI (+ Flet fallback)
-python3 desktop_app.py                             # desktop app (Qt workspace)
-python3 desktop_app.py --flet                      # Flet Liquid Glass fallback
-python3 desktop_app.py --tkinter                   # classic UI, no deps
-python3 -m unittest discover -s tests -v           # 81 offline tests
-pip install -r requirements-dev.txt
-pyinstaller ai-qa-agent-qt.spec --noconfirm        # build Qt desktop bundle (onedir)
-```
-
-Optional console-error/screenshot checks: `pip install playwright &&
-playwright install chromium`. Engine is importable:
-`run_audit(url, max_pages=10, progress_callback=...)` returns structured
-issues with full deep detail + a `contact` object.
-
-## 🛠️ Tech stack
-
-Python 3 · [PySide6](https://doc.qt.io/qtforpython-6/) (Qt Widgets,
-LGPLv3, Liquid Glass QSS theme) as the default workspace UI ·
-[Flet](https://github.com/flet-dev/flet) 1.1.4 (Apache-2.0) fallback ·
-PyInstaller onedir packaging · GitHub Actions Windows/macOS/Linux
-builds (macOS Apple Silicon arm64 + Intel x86_64 + capped auto-retry) · stdlib-only
-audit engine · SQLite workspace · optional Playwright. Research:
-[DESKTOP-RESEARCH.md](DESKTOP-RESEARCH.md) ·
-[docs/MACOS-BUILD-RESEARCH.md](docs/MACOS-BUILD-RESEARCH.md) ·
+[MIT](LICENSE) © Md Zahid. Third-party components keep their own licences;
+the Qt fallback's LGPLv3 compliance note is in
 [docs/QT-LGPL-COMPLIANCE.md](docs/QT-LGPL-COMPLIANCE.md).
-
-## 💼 Business model (service-first, then product)
-
-1. **Paid audit/fix:** ₹4,999+ per site — contact Md above.
-2. **Monthly monitoring:** ₹2,999/month per site, weekly audits + alerts.
-3. **SaaS:** self-serve dashboard once 10+ paying clients ask for it.
-
-## 📄 Licence
-
-MIT for AI QA Agent's own code — free to use, modify, and share.
-See [LICENSE](LICENSE). The bundled Qt/PySide6 libraries are LGPLv3
-(see [docs/QT-LGPL-COMPLIANCE.md](docs/QT-LGPL-COMPLIANCE.md)).
-Contributions welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-<div align="center">
-
-**AI QA Agent v0.8.0** · Built by Md Zahid with Doom ·
-📧 zahidmd248@gmail.com · 📞 +91 9315102817
-
-</div>

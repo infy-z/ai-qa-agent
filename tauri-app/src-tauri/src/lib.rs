@@ -1,3 +1,4 @@
+mod window_chrome;
 use ai_qa_agent::{heuristic_analyze, payload_preview, ProviderConfig, ToolKind, ToolRequest};
 use ai_qa_telemetry::{cluster_logs, detect_regressions, redact_secrets, LogEvent, RingBuffer};
 use serde_json::{json, Value};
@@ -10,6 +11,7 @@ pub struct AppState {
     pub ring: Mutex<RingBuffer>,
     pub tools: Mutex<Vec<ToolRequest>>,
     pub child_pid: Mutex<Option<u32>>,
+    pub servers: Mutex<Option<(anexo_core::servers::OtlpServer, anexo_core::servers::McpServer, anexo_core::servers::SharedLines)>>,
 }
 
 #[tauri::command]
@@ -138,7 +140,7 @@ fn cancel_audit(state: State<AppState>) -> Result<Value, String> {
 }
 
 fn report_markdown(result: &Value) -> String {
-    let mut out = format!("# DebugAgent report\n\nScore {}/100 — {}\n\n",
+    let mut out = format!("# Anexo - Debug Agent report\n\nScore {}/100 — {}\n\n",
         result["score"], result["final_url"].as_str().unwrap_or(""));
     if let Some(issues) = result["issues"].as_array() {
         for i in issues {
@@ -157,11 +159,11 @@ fn report_markdown(result: &Value) -> String {
 fn export_report(result: Value, format: String) -> Result<Value, String> {
     let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE"))
         .map_err(|_| "Home directory not found")?;
-    let dir = std::path::PathBuf::from(home).join("DebugAgent-Reports");
+    let dir = std::path::PathBuf::from(home).join("Anexo-Reports");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let (name, body) = match format.as_str() {
         "json" => ("report.json", serde_json::to_string_pretty(&result).unwrap()),
-        "html" => ("report.html", format!("<!doctype html><meta charset=utf-8><title>DebugAgent report</title><pre>{}</pre>",
+        "html" => ("report.html", format!("<!doctype html><meta charset=utf-8><title>Anexo - Debug Agent report</title><pre>{}</pre>",
             report_markdown(&result).replace('<', "&lt;"))),
         _ => ("report.md", report_markdown(&result)),
     };
@@ -228,14 +230,46 @@ async fn run_audit(app: tauri::AppHandle, state: State<'_, AppState>,
     result.ok_or_else(|| format!("Audit sidecar exited ({status}) without a result."))
 }
 
+#[tauri::command]
+fn start_local_servers(state: State<AppState>) -> Result<Value,String> {
+  let mut g=state.servers.lock().unwrap();
+  if g.is_none() {
+    let logs=anexo_core::servers::new_shared_lines();
+    let findings=anexo_core::servers::new_shared_lines();
+    let otlp=anexo_core::servers::OtlpServer::start_default(logs.clone()).map_err(|e|e.to_string())?;
+    let mcp=anexo_core::servers::McpServer::start_default(logs.clone(),findings).map_err(|e|e.to_string())?;
+    *g=Some((otlp,mcp,logs));
+  }
+  Ok(json!({"otlp":"http://127.0.0.1:4318","mcp":"http://127.0.0.1:4319/mcp","running":true}))
+}
+#[tauri::command]
+fn pid_info(pid: u32) -> Result<Value,String> {
+  let i=anexo_core::pid::process_info(pid).map_err(|e|format!("{e:?}"))?;
+  Ok(json!({"pid":i.pid,"name":i.name,"rss_kb":i.rss_kb,"state":i.state,"cpu_ticks":i.cpu_ticks}))
+}
+#[tauri::command]
+fn run_software(target: String) -> Result<Value,String> {
+  if let Ok(pid)=target.trim().parse::<u32>() { return pid_info(pid); }
+  let parts:Vec<&str>=target.split_whitespace().collect();
+  if parts.is_empty(){return Err("Enter a command or PID".into());}
+  let o=anexo_core::pid::run_capture_timeout(parts[0],&parts[1..],std::time::Duration::from_secs(30)).map_err(|e|format!("{e:?}"))?;
+  Ok(json!({"pid":o.pid,"status_code":o.status_code,"success":o.success,"timed_out":o.timed_out,"stdout":anexo_core::redact(&o.stdout),"stderr":anexo_core::redact(&o.stderr),"duration_ms":o.duration_ms}))
+}
+#[tauri::command]
+fn tail_log(path: String) -> Result<Value,String> {
+  let body=std::fs::read_to_string(&path).map_err(|e|e.to_string())?;
+  let lines:Vec<String>=body.lines().rev().take(500).map(|s|anexo_core::redact(s)).collect();
+  Ok(json!({"path":path,"lines":lines.into_iter().rev().collect::<Vec<_>>()}))
+}
 pub fn run() {
     tauri::Builder::default()
-        .manage(AppState { ring: Mutex::new(RingBuffer::new(100_000)), tools: Mutex::new(vec![]), child_pid: Mutex::new(None) })
+        .setup(|app| { window_chrome::apply_platform_window_chrome(app)?; Ok(()) })
+        .manage(AppState { ring: Mutex::new(RingBuffer::new(100_000)), tools: Mutex::new(vec![]), child_pid: Mutex::new(None), servers: Mutex::new(None) })
         .invoke_handler(tauri::generate_handler![get_presets, get_contact, get_providers,
             store_provider_key, delete_provider_key, preview_payload, redact,
             analyze_issues, slowest, parse_stack, regressions, request_tool,
             decide_tool, log_snapshot, run_audit,
-            list_projects, cancel_audit, export_report, open_report])
+            list_projects, cancel_audit, export_report, open_report, start_local_servers, pid_info, run_software, tail_log])
         .run(tauri::generate_context!())
-        .expect("error while running DebugAgent");
+        .expect("error while running Anexo - Debug Agent");
 }

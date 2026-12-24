@@ -1,15 +1,15 @@
 {
- "name": "DebugAgent",
- "tagline": "AI Debugging Workspace",
+ "name": "Anexo - Debug Agent",
+ "tagline": "Local-first AI debugging for websites, web apps and softwares",
  "formerly": "AI QA Agent",
- "version": "0.9.0",
- "identifier": "in.mdzahid.debugagent",
+ "version": "1.0.0",
+ "identifier": "com.fyntirix.anexo",
  "packages": {
-  "windows": "DebugAgent-Windows.zip",
-  "linux": "DebugAgent-Linux.tar.gz",
-  "macos_apple_silicon": "DebugAgent-macOS-AppleSilicon.zip",
-  "macos_intel": "DebugAgent-macOS-Intel.zip"
+  "windows": "Anexo-Windows.exe",
+  "linux": "Anexo-Linux.AppImage",
+  "macos_apple_silicon": "Anexo-macOS-AppleSilicon.dmg",
+  "macos_intel": "Anexo-macOS-Intel.dmg"
  },
- "repo": "infy-z/debug-agent-ai",
+ "repo": "infy-z/anexo-debug-agent",
  "repo_formerly": "infy-z/ai-qa-agent"
 }

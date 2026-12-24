@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Required by WKWebView JavaScriptCore JIT and bundled Python runtime -->
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+
+  <!-- Required for PyInstaller onefile bootstrap & native Python extensions under Hardened Runtime -->
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+
+  <!-- Allows loading bundled third-party Python C-extension libraries inside the notarized .app -->
+  <key>com.apple.security.cs.disable-library-validation</key>
+  <true/>
+
+  <!-- Outbound traffic: target apps, CDP browser attach, BYOK LLM APIs, Ollama, updater -->
+  <key>com.apple.security.network.client</key>
+  <true/>
+
+  <!-- Localhost servers: OTLP receiver (127.0.0.1:4318) & Local MCP server (127.0.0.1:4319) -->
+  <key>com.apple.security.network.server</key>
+  <true/>
+</dict>
+</plist>

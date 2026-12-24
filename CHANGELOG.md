@@ -2,6 +2,42 @@
 
 All notable versions. Older versions stay downloadable from GitHub Releases/tags.
 
+## v1.0.0 — 2026-12-24
+**Anexo — Debug Agent** (formerly DebugAgent v0.9, AI QA Agent ≤ v0.8).
+Biggest/final v1.0 upgrade, in place — existing projects, history and
+BYOK keys migrate with automatic `.bak` backup; no version is removed.
+Release notes: [docs/RELEASE-v1.0.0.md](docs/RELEASE-v1.0.0.md).
+- **Identity:** Anexo — Debug Agent, bundle ID `com.fyntirix.anexo`,
+  final orbit-ring + spark logo (`docs/branding/anexo-logo-final.webp`)
+  across app icons (ICO/ICNS/PNG), animated README hero
+  (`docs/assets/hero.svg`), README and release art
+- **3-domain scope:** websites, web applications and software
+  (desktop apps, CLIs, backend APIs, microservices, daemons);
+  SEO/GEO/font marketing-audit positioning stays removed
+- **4 platforms, one package each:** Windows x64 NSIS `.exe` (+ `.msi`),
+  macOS Apple Silicon `aarch64.dmg`, macOS Intel `x64.dmg` (separate
+  native runners, architecture-verified), Linux x64 **single AppImage**
+  built on Ubuntu 22.04 with `--bundles appimage` — no `.deb`, `.rpm`
+  or tarball; fixes the oversized (~228 MB) v0.9 Linux package
+- **Capture:** console/network, live browser attach, stack traces with
+  source maps, process/PID monitor, log-file watcher, API probe,
+  100k ring buffer + Drain clustering, EWMA anomaly/regression,
+  root-cause DAG, evidence timeline, reproduction steps, fix packs,
+  human-approved apply sandbox, recheck proof
+- **Local endpoints:** OTLP `127.0.0.1:4318`, MCP `127.0.0.1:4319/mcp`
+  + `anexo-cli` stdio bridge (loopback only, never `0.0.0.0`)
+- **Reports:** PDF, standalone HTML, Markdown, JSON, `.debugpack`
+  export/import; opt-in Slack/Teams/Linear/GitHub delivery;
+  secrets in OS keychain, PII redaction before any delivery
+- **AI:** BYOK any model (Claude, Gemini, OpenAI, OpenRouter,
+  Ollama/local, any OpenAI-compatible); redacted payload preview;
+  offline heuristic debugging with no key
+- **Docs/CI:** big-company README with animated hero + download matrix,
+  install guide (`docs/INSTALL.md`), CI on `master`/`upgrade/**`/
+  `anexo/**`, legacy v0.8/v0.9 workflows fenced to their tags so they
+  cannot overwrite v1.0 release assets or notes, macOS capacity
+  auto-retry extended to the Anexo release workflow
+
 ## v0.9.0 — 2026-12-24
 **DebugAgent — AI Debugging Workspace** (formerly AI QA Agent; repo
 `infy-z/debug-agent-ai`). Biggest update yet:

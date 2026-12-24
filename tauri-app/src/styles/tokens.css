@@ -1,0 +1,45 @@
+/* Anexo Obsidian Precision tokens (DESIGN_SYSTEM.md). Plain CSS custom
+   properties — no build-time framework required, so the desktop bundle
+   stays small and offline-safe. */
+:root {
+  color-scheme: dark;
+  --bg-canvas: #0B0D10;
+  --bg-surface: #111419;
+  --bg-elevated: #171B22;
+  --bg-overlay: #1D222B;
+  --bg-hover: rgba(255, 255, 255, 0.045);
+  --bg-selected: rgba(94, 158, 255, 0.12);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-default: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text-primary: #E6E9EF;
+  --text-secondary: #9BA3B0;
+  --text-muted: #636B78;
+  --accent-primary: #5E9EFF;
+  --accent-hover: #7AB0FF;
+  --accent-muted: rgba(94, 158, 255, 0.14);
+  --accent-foreground: #08111F;
+  --sev-critical: #F2727D;
+  --sev-critical-bg: rgba(242, 114, 125, 0.12);
+  --sev-warn: #E5B567;
+  --sev-warn-bg: rgba(229, 181, 103, 0.12);
+  --sev-ok: #6BC99A;
+  --sev-ok-bg: rgba(107, 201, 154, 0.12);
+  --sev-info: #78B7F5;
+  --sev-info-bg: rgba(120, 183, 245, 0.12);
+  --ai-accent: #A594F9;
+  --ai-bg: rgba(165, 148, 249, 0.09);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-overlay: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-default);
+  --font-sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

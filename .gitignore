@@ -19,3 +19,4 @@ tauri-app/src-tauri/target/
 tauri-app/crates/*/target/
 target/
 *.tsbuildinfo
+tauri-app/src-tauri/gen/

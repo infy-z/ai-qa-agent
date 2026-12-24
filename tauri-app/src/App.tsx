@@ -1,116 +1,370 @@
-import { useEffect, useMemo, useState } from "react";
-import { runAudit, analyzeIssues, cancelAudit, listProjects, exportReport, openReport } from "./api";
-import { CATEGORIES, CONTACT, type AuditResult, type Issue } from "./types";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { runAudit, analyzeIssues, cancelAudit, listProjects, exportReport, openReport, getProviders, inTauri, startLocalServers, runSoftware, tailLog } from "./api";
+import { CATEGORIES, CONTACT, MODES, PRODUCT, SCREENS, type AuditResult, type Issue, type ModeId, type Screen } from "./types";
 import Logs from "./components/Logs/Logs";
 import Waterfall from "./components/Waterfall/Waterfall";
 import Performance from "./components/Performance/Performance";
 import AICopilot from "./components/AICopilot/AICopilot";
 import Debug from "./components/Debug/Debug";
 
-const VIEWS = ["Audit", "Projects", "Findings", "Debug", "Reports", "Settings"] as const;
+const ICONS: Record<Screen, string> = {
+  Launchpad: "⌂", Diagnostics: "◎", Telemetry: "≋", Reports: "▤", Capabilities: "⬡", About: "ⓘ",
+};
+const STAGES = ["Connect & Capture", "Drain Cluster", "EWMA Anomaly", "Root-Cause Link"];
+const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const modKey = () => (isMac() ? "⌘" : "Ctrl+");
+const copy = (text: string) => navigator.clipboard?.writeText(text).catch(() => {});
 
 export default function App() {
-  const [view, setView] = useState<(typeof VIEWS)[number]>("Audit");
+  const [booted, setBooted] = useState(false);
+  const [bootLines, setBootLines] = useState<string[]>(["Rust core handshake…"]);
+  const [bootError, setBootError] = useState("");
+  const [screen, setScreen] = useState<Screen>("Launchpad");
+  const [mode, setMode] = useState<ModeId>("web");
   const [url, setUrl] = useState("https://example.com");
+  const [target, setTarget] = useState("");
   const [preset, setPreset] = useState("Standard");
   const [pages, setPages] = useState(10);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [result, setResult] = useState<AuditResult | null>(null);
   const [analysis, setAnalysis] = useState<any>(null);
   const [selected, setSelected] = useState<Issue | null>(null);
   const [filter, setFilter] = useState("All categories");
+  const [query, setQuery] = useState("");
   const [projects, setProjects] = useState<any[]>([]);
   const [reportPath, setReportPath] = useState("");
-  useEffect(() => { if (view === "Projects") listProjects()
-    .then(r => setProjects(r.projects ?? [])).catch(e => setError(String(e))); }, [view, result]);
+  const [palette, setPalette] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState("Overview");
+  const [telemetryTab, setTelemetryTab] = useState("Log Stream");
+  const [reportOpts, setReportOpts] = useState({ findings: true, evidence: true, code: true, redact: true });
+  const bootRef = useRef(false);
+
+  /* Screen 0 — Boot: real startup handshake, no artificial timer. The panel
+     leaves as soon as the workspace + provider probes settle. */
+  const boot = useCallback(async () => {
+    setBootError("");
+    setBootLines([inTauri() ? "Rust core connected" : "Browser preview — desktop core not attached", "Opening local workspace (SQLite)…"]);
+    try {
+      const [proj] = await Promise.all([listProjects(), getProviders().catch(() => [])]);
+      setProjects(proj.projects ?? []);
+      setBootLines(l => [...l, "Workspace ready", "AI providers loaded (BYOK, OS keychain)", "OTLP 127.0.0.1:4318 · MCP 127.0.0.1:4319"]);
+      setBooted(true);
+    } catch (e: any) {
+      setBootError(String(e?.message ?? e));
+    }
+  }, []);
+  useEffect(() => { if (!bootRef.current) { bootRef.current = true; void boot(); } }, [boot]);
+  useEffect(() => {
+    if (screen === "Launchpad" && booted) listProjects().then(r => setProjects(r.projects ?? [])).catch(() => {});
+  }, [screen, booted, result]);
 
   const counts = useMemo(() => Object.fromEntries(CATEGORIES.map(c =>
     [c, result?.issues.filter(i => i.category === c).length ?? 0])), [result]);
-  const findings = (result?.issues ?? []).filter(i => filter === "All categories" || i.category === filter);
+  const findings = (result?.issues ?? []).filter(i =>
+    (filter === "All categories" || i.category === filter) &&
+    i.message.toLowerCase().includes(query.toLowerCase()));
+  const logCount = result?.telemetry?.log_events?.length ?? 0;
 
-  async function start() {
-    setRunning(true); setError(""); setProgress("Starting debug scan…");
+  const start = useCallback(async () => {
+    if (mode !== "web") {
+      setRunning(true); setError("");
+      try {
+        const srv = await startLocalServers();
+        if (mode === "software") {
+          const r = await runSoftware(target.trim());
+          setNotice(`Software: ${JSON.stringify(r).slice(0,600)}`);
+        } else if (mode === "logs" && target.trim()) {
+          const r = await tailLog(target.trim());
+          setNotice(`Log ${target}: ${(r.lines??[]).length} lines captured (redacted). OTLP ${srv.otlp} · MCP ${srv.mcp}`);
+        } else {
+          setNotice(`Local servers running — OTLP ${srv.otlp} · MCP ${srv.mcp}. ${mode==="attach"?"Attach: launch Chrome with --remote-debugging-port=9222, then run a Web session against the page.":"Point your app at OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318"}`);
+        }
+        setScreen("Telemetry");
+      } catch(e:any){ setError(String(e?.message??e)); }
+      finally{ setRunning(false); }
+      return;
+    }
+    setRunning(true); setError(""); setNotice(""); setProgress("Starting debug session…");
     try {
       const r = await runAudit(url, preset, pages, setProgress);
       setResult(r); setSelected(r.issues[0] ?? null);
       setAnalysis(await analyzeIssues(r.issues).catch(() => null));
-      setProgress(`Done — score ${r.score}/100, ${r.issues.length} issues.`);
+      setProgress(`Done — health ${r.score}/100, ${r.issues.length} findings.`);
+      setScreen("Diagnostics");
     } catch (e: any) { setError(String(e?.message ?? e)); }
     finally { setRunning(false); }
-  }
-  const mailto = `mailto:${CONTACT.email}?subject=${encodeURIComponent(`Debug my software / website — ${result?.final_url ?? url} (Score ${result?.score ?? "?"}/100)`)}`;
+  }, [mode, url, preset, pages, target]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette(p => !p); }
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && screen === "Launchpad" && !running) { e.preventDefault(); void start(); }
+      if (e.key === "Escape") setPalette(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [screen, running, start]);
+
+  const mailto = `mailto:${CONTACT.email}?subject=${encodeURIComponent(`Debug my software / website — ${result?.final_url ?? url} (Health ${result?.score ?? "?"}/100)`)}`;
+  const stop = () => cancelAudit().then(() => setProgress("Stopping — partial results stay inspectable.")).catch(e => setError(String(e)));
+
+  if (!booted) return (
+    <div className="boot" role="status" aria-label="Anexo is starting">
+      <img className="boot-logo" src="/anexo-logo.webp" alt="" width={72} height={72} />
+      <h1>{PRODUCT.name}</h1>
+      <p className="muted">{PRODUCT.tagline}</p>
+      <div className="boot-bar"><span className={bootError ? "boot-fill err" : "boot-fill"} /></div>
+      <ul className="boot-lines">{bootLines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+      {bootError && <section className="card boot-recovery">
+        <h2>Workspace could not open</h2><p className="error-text">{bootError}</p>
+        <div className="row">
+          <button className="primary" onClick={() => void boot()}>Retry</button>
+          <button onClick={() => setBooted(true)}>Continue in Rust-only software &amp; log mode</button>
+        </div></section>}
+      {!inTauri() && !bootError && <p className="muted small">Demo data in browser preview · real capture runs in the desktop app.</p>}
+    </div>
+  );
 
   return <div className="shell">
-    <aside className="glass sidebar">
-      <div className="brand">🔍 DebugAgent</div>
-      <div className="muted small">Tauri + React + Rust · v0.9</div>
-      {VIEWS.map(v => <button key={v} className={view === v ? "nav active" : "nav"} onClick={() => setView(v)}>{v}</button>)}
-      <div className="contact">
-        <b>Need this debugged & fixed?</b><br />{CONTACT.name}<br />{CONTACT.email}<br />{CONTACT.mobile}
-        <div className="row"><a href={mailto}>Email</a><a href={`tel:${CONTACT.mobile.replace(/\s/g, "")}`}>Call</a>
-        <a href={`https://wa.me/${CONTACT.mobile.replace(/[^0-9]/g, "")}`} target="_blank" rel="noreferrer">WhatsApp</a></div>
+    <header className="titlebar">
+      <div className="title-brand"><img src="/anexo-logo.webp" alt="" width={22} height={22} />
+        <b>Anexo</b><span className="muted">Debug Agent</span><span className="pill">v{PRODUCT.version}</span></div>
+      <div className="title-target mono">{running ? progress || "Session running…" : result ? `${result.final_url} · health ${result.score}/100` : "No active session"}</div>
+      <div className="row tight">
+        {running && <button className="danger" onClick={stop}>■ Stop</button>}
+        <button onClick={() => setScreen("Reports")}>Start Report</button>
+        <button onClick={() => setPalette(true)} aria-label="Open command palette">{modKey()}K</button>
       </div>
-    </aside>
-    <main>
-      <header className="glass hero"><h1>Debug any software, website or web application — in one desktop app</h1>
-        <p>Windows · Linux · macOS Intel · macOS Apple Silicon. Agentic BYOK: Claude, Gemini, OpenAI, OpenRouter, Ollama/local, any open model.</p></header>
+    </header>
 
-      {view === "Audit" && <>
-        <section className="card"><h2>Debug a website / web application</h2>
-          <div className="row"><input className="grow" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://yourwebsite.com" />
-            <select value={preset} onChange={e => setPreset(e.target.value)}>
+    <nav className="rail" aria-label="Anexo screens">
+      {SCREENS.map(s => <button key={s} title={s} aria-label={s} aria-current={screen === s ? "page" : undefined}
+        className={screen === s ? "rail-btn active" : "rail-btn"} onClick={() => setScreen(s)}>
+        <span aria-hidden>{ICONS[s]}</span><small>{s}</small></button>)}
+      <div className="rail-contact">
+        <b>Need it fixed?</b><span>{CONTACT.name}</span>
+        <a href={mailto}>{CONTACT.email}</a><a href={`tel:${CONTACT.mobile.replace(/\s/g, "")}`}>{CONTACT.mobile}</a>
+      </div>
+    </nav>
+
+    <main className="canvas">
+      {notice && <p className="notice" role="status">{notice}</p>}
+      {error && <p className="error-text" role="alert">{error}</p>}
+
+      {screen === "Launchpad" && <>
+        <section className="hero-card">
+          <h1>Debug websites, web apps &amp; software — locally, with proof.</h1>
+          <p className="muted">Capture evidence, cluster the noise, find the root cause, export the report. Nothing leaves this machine unless you send it.</p>
+          <div className="mode-tabs" role="tablist" aria-label="Session mode">
+            {MODES.map(m => <button key={m.id} role="tab" aria-selected={mode === m.id}
+              className={mode === m.id ? "mode active" : "mode"} onClick={() => setMode(m.id)}>
+              <b>{m.label}</b><small>{m.hint}</small></button>)}
+          </div>
+          {mode === "web" ? <div className="row">
+            <input className="grow mono" value={url} onChange={e => setUrl(e.target.value)}
+              placeholder="https://yourwebsite.com" aria-label="Target URL" />
+            <select value={preset} onChange={e => setPreset(e.target.value)} aria-label="Depth preset">
               {["Quick", "Standard", "Deep", "Custom"].map(p => <option key={p}>{p}</option>)}</select>
-            <label>Pages <input type="number" min={1} max={50} value={pages} onChange={e => setPages(+e.target.value)} /></label>
-            <button className="primary" disabled={running} onClick={start}>{running ? "Running…" : "Run debug scan"}</button>
-            {running && <button onClick={() => cancelAudit().then(() => setProgress("Cancelling…")).catch(e => setError(String(e)))}>Cancel</button>}</div>
-          <p className="muted">Scope: homepage + up to {pages} same-domain pages ({preset}).</p>
-          {progress && <p>{progress}</p>}{error && <p className="error-text">{error}</p>}
+            <label className="muted">Pages <input className="num" type="number" min={1} max={50} value={pages}
+              onChange={e => setPages(Math.max(1, Math.min(50, +e.target.value || 1)))} /></label>
+          </div> : <div className="row">
+            <input className="grow mono" value={target} onChange={e => setTarget(e.target.value)} aria-label="Target"
+              placeholder={mode === "attach" ? "Chrome / Edge / Brave / Arc — rolling 60s capture" : mode === "software" ? "Command to launch, or a running PID" : "/path/to/app.log  ·  or OTLP on 127.0.0.1:4318"} />
+          </div>}
+          <div className="row">
+            <button className="primary big" disabled={running} onClick={() => void start()}>
+              {running ? "Running…" : "Start Session"}</button>
+            <button className="big" onClick={() => setScreen("Reports")}>Start Report</button>
+            {running && <button className="danger" onClick={stop}>Stop &amp; Inspect Partial Results</button>}
+            <span className="muted small">{modKey()}Enter to start</span>
+          </div>
+          {mode === "web" && <p className="muted small">Scope: homepage + up to {pages} same-domain pages ({preset}).</p>}
+          {progress && <p className="mono small" role="status">{progress}</p>}
         </section>
-        {result && <>
-          <section className="grid">
-            <div className="card score"><div className="ring" style={{ ["--p" as any]: result.score }}>{result.score}</div>
-              <div>Debug health /100<br /><span className="muted">{result.final_url} · HTTP {result.status}</span></div></div>
-            {CATEGORIES.map(c => <div key={c} className="card cat"><span>{c}</span><b>{counts[c]}</b></div>)}
-          </section>
-          <Waterfall result={result} /><Performance result={result} />
-        </>}
+
+        {running && <section className="card"><h2>Live run</h2>
+          <ol className="stages">{STAGES.map((s, i) => <li key={s} className={i === 0 ? "stage active" : "stage"}>{s}</li>)}</ol>
+        </section>}
+
+        <section className="grid cards4">
+          {[
+            ["Full Web App Audit", "Console, network, stack traces and root cause in one pass.", () => { setMode("web"); }],
+            ["Live Interactive Attach", "Reproduce it yourself; Anexo keeps the last 60 seconds.", () => { setMode("attach"); }],
+            ["Debug Local Software / PID", "Attach to a running process, watch CPU & memory.", () => { setMode("software"); }],
+            ["Start an Engineering Report", "Evidence-first PDF / HTML / Markdown / .debugpack.", () => setScreen("Reports")],
+          ].map(([t, d, fn]: any) => <button key={t} className="card quick" onClick={fn}><b>{t}</b><span className="muted">{d}</span></button>)}
+        </section>
+
+        <section className="card"><h2>Recent sessions</h2>
+          {!projects.length && <p className="muted">No sessions yet — start one above and it will be kept in the local SQLite workspace.</p>}
+          <div className="grid cards4">{projects.slice(0, 4).map((p: any) =>
+            <div key={p.id} className="session-card"><b>{p.name}</b>
+              <span className="muted mono small">{p.url}</span>
+              <span>Health <b className="num">{p.last_score ?? "—"}/100</b> · open <b className="num">{p.open_findings ?? 0}</b></span>
+              {p.last_run_at && <span className="muted small">{p.last_run_at}</span>}
+              <div className="row tight">
+                <button onClick={() => { setUrl(p.url); setMode("web"); }}>Open</button>
+                <button onClick={() => { setUrl(p.url); setScreen("Reports"); }}>Report</button>
+              </div></div>)}</div>
+        </section>
+
+        {result && <section className="grid">
+          <div className="card score"><div className="ring" style={{ ["--p" as any]: result.score }}>{result.score}</div>
+            <div>Debug health /100<br /><span className="muted mono small">{result.final_url} · HTTP {result.status}</span></div></div>
+          {CATEGORIES.map(c => <button key={c} className="card cat" onClick={() => { setFilter(c); setScreen("Diagnostics"); }}>
+            <span>{c}</span><b className="num">{counts[c]}</b></button>)}
+        </section>}
       </>}
 
-      {view === "Findings" && <section className="card"><h2>Findings ({findings.length})</h2>
-        <select value={filter} onChange={e => setFilter(e.target.value)}>
-          {["All categories", ...CATEGORIES].map(c => <option key={c}>{c}</option>)}</select>
-        <div className="split"><div>{findings.map((i, n) =>
-          <button key={n} className="finding" onClick={() => setSelected(i)}>
-            <b className={i.severity}>{i.severity}</b> [{i.category}] {i.message}</button>)}
-          {!findings.length && <p className="muted">Run an audit first.</p>}</div>
-          <div>{selected ? <><h3>{selected.message}</h3>
-            <p><b>Page:</b> {selected.page_url ?? result?.final_url}</p>
-            {selected.why && <p><b>Why it matters:</b> {selected.why}</p>}
-            {selected.code_snippet && <pre className="code">{selected.code_snippet}</pre>}
-            {selected.fix_steps && <><b>Fix steps</b><ol>{selected.fix_steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>}
-            {selected.reproduction_steps && <><b>Reproduction</b><ol>{selected.reproduction_steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>}
-            <button onClick={() => navigator.clipboard?.writeText(JSON.stringify(selected, null, 2))}>Copy detail</button></>
-            : <p className="muted">Select a finding.</p>}</div></div></section>}
+      {screen === "Diagnostics" && <>
+        <section className="card">
+          <div className="row spread"><h2>Diagnostics {result ? `— ${findings.length} findings` : ""}</h2>
+            {result && <span className="pill">health {result.score}/100</span>}</div>
+          {!result && <p className="muted">Run a session from the Launchpad — findings, evidence and root cause land here.</p>}
+          {result && <>
+            <div className="row">
+              {["All categories", ...CATEGORIES].map(c =>
+                <button key={c} className={filter === c ? "chip active" : "chip"} onClick={() => setFilter(c)}>{c}</button>)}
+              <input className="grow" placeholder="Search findings…" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search findings" />
+            </div>
+            <div className="split">
+              <div className="feed">{findings.map((i, n) =>
+                <button key={n} className={selected === i ? "finding selected" : "finding"} onClick={() => setSelected(i)}>
+                  <span className={`sev ${i.severity}`}>{i.severity}</span>
+                  <span><b>{i.message}</b><br /><small className="muted">[{i.category}] {i.page_url ?? result.final_url}</small></span>
+                </button>)}
+                {!findings.length && <p className="muted">No findings match this filter.</p>}</div>
+              <div className="inspector">
+                {selected ? <>
+                  <div className="row tight">{["Overview", "Evidence & Stack", "AI Fix & Diff", "Export"].map(t =>
+                    <button key={t} className={inspectorTab === t ? "chip active" : "chip"} onClick={() => setInspectorTab(t)}>{t}</button>)}</div>
+                  {inspectorTab === "Overview" && <>
+                    <h3>{selected.message}</h3>
+                    <p><b>Where:</b> <span className="mono small">{selected.page_url ?? result.final_url}</span></p>
+                    {selected.why && <p><b>Why it matters:</b> {selected.why}</p>}
+                    {selected.expected && <p><b>Expected:</b> {selected.expected}</p>}
+                    {selected.observed && <p><b>Observed:</b> {selected.observed}</p>}
+                    <p className="muted small">Root-cause chain: EWMA spike → Drain cluster → stack frame → evidence below.</p>
+                  </>}
+                  {inspectorTab === "Evidence & Stack" && <>
+                    {selected.code_snippet && <pre className="code">{selected.code_snippet}</pre>}
+                    {selected.reproduction_steps && <><b>Reproduction</b><ol>{selected.reproduction_steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>}
+                    {!selected.code_snippet && !selected.reproduction_steps && <p className="muted">Evidence timeline is in Telemetry.</p>}
+                  </>}
+                  {inspectorTab === "AI Fix & Diff" && <>
+                    {selected.fix_steps
+                      ? <><b>Offline heuristic fix pack</b><ol>{selected.fix_steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>
+                      : <p className="muted">No heuristic fix pack for this finding yet.</p>}
+                    <p className="muted small">BYOK deep analysis previews the redacted payload before anything is sent — see Capabilities. Write actions always need your approval.</p>
+                  </>}
+                  {inspectorTab === "Export" && <div className="row">
+                    <button onClick={() => copy(JSON.stringify(selected, null, 2))}>Copy detail JSON</button>
+                    <button onClick={() => copy(`- [${selected.severity}] ${selected.category}: ${selected.message}`)}>Copy issue Markdown</button>
+                    <button onClick={() => setScreen("Reports")}>Add to report</button>
+                  </div>}
+                </> : <p className="muted">Select a finding to inspect its root cause.</p>}
+              </div>
+            </div>
+          </>}
+        </section>
+        <Debug result={result} analysis={analysis} />
+      </>}
 
-      {view === "Debug" && <><Debug result={result} analysis={analysis} /><Logs result={result} /></>}
-      {view === "Projects" && <section className="card"><h2>Projects (SQLite workspace)</h2>
-        {!projects.length && <p className="muted">No projects yet — run a debug scan to create history.</p>}
-        {projects.map((p: any) => <button key={p.id} className="finding" onClick={() => { setUrl(p.url); setView("Audit"); }}>
-          <b>{p.name}</b> — {p.url} · last score {p.last_score ?? "—"}/100 · open findings {p.open_findings ?? 0}
-          {p.last_run_at ? ` · ${p.last_run_at}` : ""}</button>)}
-        <p className="muted">Click a project to load its URL. History, finding lifecycle and before/after rechecks are stored locally in SQLite.</p></section>}
-      {view === "Reports" && <section className="card"><h2>Reports</h2>
-        <p className="muted">Evidence report: console/network errors, stack traces, root cause, reproduction steps, fix packs and recheck proof — contact {CONTACT.email}.</p>
-        {result && <><pre className="code">{`Score ${result.score}/100 — ${result.final_url}\n` +
-          result.issues.slice(0, 5).map(i => `- [${i.severity}] ${i.category}: ${i.message}`).join("\n")}</pre>
-          <div className="row">{["md", "html", "json"].map(fmt =>
-            <button key={fmt} onClick={() => exportReport(result, fmt)
-              .then(r => setReportPath(r.path)).catch(e => setError(String(e)))}>Export {fmt.toUpperCase()}</button>)}
-            {reportPath && <button onClick={() => openReport(reportPath)}>Open exported report</button>}</div>
-          {reportPath && <p className="muted">Exported: {reportPath}</p>}</>}</section>}
-      {view === "Settings" && <AICopilot result={result} />}
+      {screen === "Telemetry" && <>
+        <div className="row">{["Log Stream", "Drain Clusters", "Waterfall", "Performance"].map(t =>
+          <button key={t} className={telemetryTab === t ? "chip active" : "chip"} onClick={() => setTelemetryTab(t)}>{t}</button>)}
+          <span className="muted small num">ring buffer {logCount.toLocaleString()}/100,000 · OTLP :4318 · MCP :4319</span></div>
+        {(telemetryTab === "Log Stream" || telemetryTab === "Drain Clusters") && <Logs result={result} />}
+        {telemetryTab === "Waterfall" && <Waterfall result={result} />}
+        {telemetryTab === "Performance" && <Performance result={result} />}
+        {!result && <p className="muted">Telemetry fills in during a session; OTLP events on 127.0.0.1:4318 appear here too.</p>}
+      </>}
+
+      {screen === "Reports" && <section className="card">
+        <h2>Report Studio</h2>
+        <p className="muted">Evidence report: console/network errors, stack traces, root cause, reproduction steps, fix packs and recheck proof. Local exports are always available; remote delivery is opt-in and redacted.</p>
+        <div className="split">
+          <div>
+            {(Object.keys(reportOpts) as (keyof typeof reportOpts)[]).map(k =>
+              <label key={k} className="toggle"><input type="checkbox" checked={reportOpts[k]}
+                disabled={k === "redact"}
+                onChange={e => setReportOpts(o => ({ ...o, [k]: e.target.checked }))} />
+                {k === "redact" ? "Strict PII redaction (always on)" : `Include ${k}`}</label>)}
+            <h3>Export locally</h3>
+            {result ? <div className="row">{["md", "html", "json"].map(fmt =>
+              <button key={fmt} className="primary" onClick={() => exportReport(result, fmt)
+                .then(r => setReportPath(r.path)).catch(e => setError(String(e)))}>Export {fmt.toUpperCase()}</button>)}
+              {reportPath && <button onClick={() => openReport(reportPath)}>Open exported report</button>}</div>
+              : <p className="muted">Run a session first, then export its evidence here.</p>}
+            {reportPath && <p className="muted mono small">Exported: {reportPath}</p>}
+            <h3>Opt-in delivery</h3>
+            <p className="muted small">Slack Block Kit · Teams Adaptive Card (≤28 KB) · Linear issue · GitHub issue — configured in Capabilities, sent only by the Rust core with secrets in the OS keychain.</p>
+            <div className="row tight"><a className="btnlink" href={mailto}>Email {CONTACT.name}</a>
+              <a className="btnlink" href={`https://wa.me/${CONTACT.mobile.replace(/[^0-9]/g, "")}`} target="_blank" rel="noreferrer">WhatsApp</a></div>
+          </div>
+          <div><h3>Live preview</h3>
+            <pre className="code">{result
+              ? `# Anexo - Debug Agent report\nHealth ${result.score}/100 — ${result.final_url}\n\n` +
+                (reportOpts.findings ? result.issues.slice(0, 8).map(i => `- [${i.severity}] ${i.category}: ${i.message}`).join("\n") : "(findings hidden)")
+              : "No session yet — preview appears after a run."}</pre></div>
+        </div>
+      </section>}
+
+      {screen === "Capabilities" && <>
+        <section className="grid cards3">
+          {[
+            ["Local MCP Server", "127.0.0.1:4319/mcp + anexo-cli mcp — let your coding agent query findings directly.", `{"mcpServers":{"anexo":{"url":"http://127.0.0.1:4319/mcp"}}}`],
+            ["Live Browser Attach", "Chrome / Edge / Brave / Arc via CDP, rolling 60-second capture while you reproduce.", ""],
+            ["Software Process & PID", "Attach to any running app or launch a command; CPU & memory watched live.", ""],
+            ["Log Watcher & OTLP", "Tail .log / .jsonl files, or receive OpenTelemetry on the local endpoint.", "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318"],
+            ["Privacy & PII Shield", "Secrets and personal data are redacted before any AI payload or export.", ""],
+            ["Headless CI CLI", "anexo-cli runs the same engine in pipelines and as an MCP bridge.", "anexo-cli --help"],
+          ].map(([t, d, snippet]) => <div key={t} className="card cap">
+            <b><span className="dot" />{t}</b><p className="muted">{d}</p>
+            {snippet && <div className="row tight"><code className="mono small grow">{snippet}</code>
+              <button onClick={() => copy(snippet)}>Copy</button></div>}
+          </div>)}
+        </section>
+        <AICopilot result={result} />
+      </>}
+
+      {screen === "About" && <section className="card about">
+        <img src="/anexo-logo.webp" alt="Anexo logo" width={88} height={88} />
+        <h2>{PRODUCT.name} <span className="pill">v{PRODUCT.version}</span></h2>
+        <p className="muted">{PRODUCT.tagline}. Local-first: capture, clustering, EWMA anomaly detection and root-cause linking happen on this machine.</p>
+        <div className="grid cards3">
+          <div className="session-card"><b>Created by {PRODUCT.creator}</b><span className="muted">{PRODUCT.studio}</span>
+            <a href={mailto}>{CONTACT.email}</a><a href={`tel:${CONTACT.mobile.replace(/\s/g, "")}`}>{CONTACT.mobile}</a></div>
+          <div className="session-card"><b>This machine</b>
+            <span className="muted">{isMac() ? "macOS" : /Win/.test(navigator.platform) ? "Windows" : "Linux"} · {navigator.hardwareConcurrency ?? "?"} cores</span>
+            <span className="muted mono small">{inTauri() ? "Tauri desktop core attached" : "Browser preview (demo data)"}</span></div>
+          <div className="session-card"><b>Stack</b>
+            <span className="muted">Tauri 2 · React 19 · Rust core · Python capture sidecar · SQLite WAL/FTS5</span></div>
+        </div>
+        <div className="row">
+          <button onClick={() => copy(`${PRODUCT.name} v${PRODUCT.version}\n${navigator.userAgent}\ncore: ${inTauri() ? "tauri" : "browser-preview"}`)}>Copy diagnostic info</button>
+          <a className="btnlink" href="https://github.com/infy-z/debug-agent-ai/releases" target="_blank" rel="noreferrer">Release notes</a>
+          <a className="btnlink" href="https://github.com/infy-z/debug-agent-ai/issues" target="_blank" rel="noreferrer">Report a bug</a>
+        </div>
+      </section>}
     </main>
+
+    <footer className="statusbar">
+      <span><span className="dot" />{inTauri() ? "Rust + Python ready" : "Browser preview — demo data"}</span>
+      <span className="num">OTLP :4318</span><span className="num">MCP :4319</span>
+      <span className="num">Buffer {logCount.toLocaleString()}/100k</span>
+      <span className="muted">{modKey()}K commands · {modKey()}Enter start</span>
+    </footer>
+
+    {palette && <div className="palette-backdrop" onClick={() => setPalette(false)}>
+      <div className="palette" role="dialog" aria-label="Command palette" onClick={e => e.stopPropagation()}>
+        <b>Go to</b>
+        {SCREENS.map(s => <button key={s} className="finding" onClick={() => { setScreen(s); setPalette(false); }}>{ICONS[s]} {s}</button>)}
+        <button className="finding" onClick={() => { setPalette(false); void start(); }}>▶ Start Session ({MODES.find(m => m.id === mode)?.label})</button>
+        <button className="finding" onClick={() => { setScreen("Reports"); setPalette(false); }}>▤ Start Report</button>
+      </div></div>}
   </div>;
 }

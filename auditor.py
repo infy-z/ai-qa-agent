@@ -73,12 +73,12 @@ UA = {"User-Agent": f"AI-QA-Agent/{VERSION} (+website audit)",
       "Accept-Encoding": "gzip"}
 
 # Canonical issue groups (GUI + reports group by these).
-CATEGORIES = ("Bugs", "SEO", "GEO/AEO", "Fonts", "Performance",
+CATEGORIES = ("Bugs", "Bugs", "GEO/AEO", "Accessibility", "Performance",
               "Mobile", "Accessibility", "Security")
 SEVERITY_WEIGHTS = {"critical": 20, "major": 5, "minor": 1, "info": 0}
 # Per-category caps keep one noisy area from tanking the whole score.
 # (Recalibrated in v0.4: many more checks, so minors weigh less.)
-CATEGORY_CAPS = {"Bugs": 25, "SEO": 12, "GEO/AEO": 8, "Fonts": 6,
+CATEGORY_CAPS = {"Bugs": 25, "Bugs": 12, "GEO/AEO": 8, "Accessibility": 6,
                  "Performance": 12, "Mobile": 10, "Accessibility": 10,
                  "Security": 12}
 TITLE_MAX_CHARS = 200
@@ -700,11 +700,11 @@ def font_checks(parser, css_text="", final_url="", font_assets=None):
             families += parsed["families"]
             weights += parsed["weights"]
             if parsed["display"] is None:
-                issues.append(("minor", "Fonts",
+                issues.append(("minor", "Accessibility",
                                "Google Fonts loaded without display=swap - "
                                "text may stay invisible while fonts load (FOIT)"))
             elif parsed["display"] == "block":
-                issues.append(("minor", "Fonts",
+                issues.append(("minor", "Accessibility",
                                "Google Fonts display=block hides text while "
                                "loading (FOIT); prefer display=swap"))
     faces = parse_font_faces(css_text)
@@ -712,16 +712,16 @@ def font_checks(parser, css_text="", final_url="", font_assets=None):
         {normalize_font_family(f["family"]) for f in faces if f["family"]}
     all_families.discard("")
     if len(all_families) > 5:
-        issues.append(("major", "Fonts",
+        issues.append(("major", "Accessibility",
                        f"{len(all_families)} font families loaded "
                        f"({', '.join(sorted(all_families)[:6])}) - each adds "
                        "download + layout shift; 1-2 is typical"))
     elif len(all_families) > 3:
-        issues.append(("minor", "Fonts",
+        issues.append(("minor", "Accessibility",
                        f"{len(all_families)} font families loaded - consider "
                        "trimming to 1-2 families"))
     if weights > 8:
-        issues.append(("minor", "Fonts",
+        issues.append(("minor", "Accessibility",
                        f"{weights} font weights/styles requested - every "
                        "weight is a separate file download"))
     # @font-face quality
@@ -729,11 +729,11 @@ def font_checks(parser, css_text="", final_url="", font_assets=None):
         no_display = [f for f in faces if not f["display"]]
         blocking = [f for f in faces if f["display"] == "block"]
         if blocking:
-            issues.append(("minor", "Fonts",
+            issues.append(("minor", "Accessibility",
                            f"{len(blocking)} @font-face rule(s) use "
                            "font-display: block (invisible text / FOIT risk)"))
         elif no_display and not parser.font_links:
-            issues.append(("minor", "Fonts",
+            issues.append(("minor", "Accessibility",
                            f"{len(no_display)}/{len(faces)} @font-face rule(s) "
                            "have no font-display - add font-display: swap to "
                            "avoid invisible text (FOIT)"))
@@ -746,23 +746,23 @@ def font_checks(parser, css_text="", final_url="", font_assets=None):
                               for m in [re.search(r"\.(ttf|otf|eot)(?:\?|#|$)",
                                                   src, re.I)] if m})
         if old_formats and not has_modern:
-            issues.append(("minor", "Fonts",
+            issues.append(("minor", "Accessibility",
                            f"Webfonts served as {', '.join(old_formats)} - "
                            "woff2 is ~30% smaller and supported everywhere"))
     # Large font files (sampled sizes)
     for asset in (font_assets or []):
         size = asset.get("size") or 0
         if size > 400_000:
-            issues.append(("major", "Fonts",
+            issues.append(("major", "Accessibility",
                            f"Large font file {size // 1024} KB: {asset['url'][:110]}"))
         elif size > 200_000:
-            issues.append(("minor", "Fonts",
+            issues.append(("minor", "Accessibility",
                            f"Font file {size // 1024} KB (consider subsetting): "
                            f"{asset['url'][:110]}"))
     uses_webfonts = bool(parser.font_links or faces)
     font_preloads = [p for p in parser.preloads if p["as"] == "font"]
     if uses_webfonts and not font_preloads:
-        issues.append(("minor", "Fonts",
+        issues.append(("minor", "Accessibility",
                        "Webfonts used but none preloaded "
                        "(<link rel=\"preload\" as=\"font\" crossorigin>) - "
                        "first text paint waits on the font CSS"))
@@ -966,7 +966,7 @@ def image_filename_issues(parser, prefix=""):
             bad.append(name)
     if not bad:
         return []
-    return [("minor", "SEO",
+    return [("minor", "Bugs",
              f"{tag}{len(bad)} image(s) with generic filenames "
              f"(e.g. {', '.join(bad[:3])}) - descriptive names help "
              "image search")]
@@ -977,7 +977,7 @@ def heading_order_issues(parser, prefix=""):
     issues, prev = [], 0
     for level, text in parser.headings:
         if prev and level > prev + 1:
-            issues.append(("minor", "SEO",
+            issues.append(("minor", "Bugs",
                            f"{tag}Heading order skips H{prev} -> H{level} "
                            f"(\"{text[:50]}\") - screen readers/search "
                            "engines expect sequential levels"))
@@ -999,33 +999,33 @@ def internal_link_count(parser, final_url):
 def seo_checks(parser, final_url=""):
     issues = []
     if not parser.canonical:
-        issues.append(("minor", "SEO", "Missing canonical URL tag"))
+        issues.append(("minor", "Bugs", "Missing canonical URL tag"))
     if not parser.favicon:
-        issues.append(("minor", "SEO", "No favicon declared"))
+        issues.append(("minor", "Bugs", "No favicon declared"))
     if "noindex" in parser.robots_meta.lower():
-        issues.append(("critical", "SEO",
+        issues.append(("critical", "Bugs",
                        "Homepage has robots noindex - it will be removed "
                        "from Google"))
     title_len = len(parser.clean_title)
     if title_len and not (30 <= title_len <= 65):
-        issues.append(("minor", "SEO",
+        issues.append(("minor", "Bugs",
                        f"Title length {title_len} chars (ideal 30-65)"))
     desc_len = len(parser.meta_description)
     if desc_len and not (70 <= desc_len <= 165):
-        issues.append(("minor", "SEO",
+        issues.append(("minor", "Bugs",
                        f"Meta description length {desc_len} chars "
                        "(ideal 70-165)"))
     for prop in ("og:title", "og:description", "og:image"):
         if prop not in parser.og:
-            issues.append(("minor", "SEO",
+            issues.append(("minor", "Bugs",
                            f"Missing {prop} - shared links will look broken"))
     if not parser.twitter_card:
-        issues.append(("minor", "SEO", "Missing twitter:card meta"))
+        issues.append(("minor", "Bugs", "Missing twitter:card meta"))
     issues += heading_order_issues(parser)
     issues += image_filename_issues(parser)
     internal = internal_link_count(parser, final_url)
     if internal < 3:
-        issues.append(("minor", "SEO",
+        issues.append(("minor", "Bugs",
                        f"Only {internal} internal link(s) on homepage - "
                        "weak internal linking hurts crawling/discovery"))
     return issues
@@ -1044,7 +1044,7 @@ def cross_page_checks(pages):
                 groups.setdefault(value, []).append(p.get("path") or p["url"])
         for value, paths in groups.items():
             if len(paths) > 1:
-                issues.append(("minor", "SEO",
+                issues.append(("minor", "Bugs",
                                f"Duplicate {label} on {len(paths)} pages "
                                f"({', '.join(paths[:4])}): \"{value[:60]}\""))
     # Trailing-slash duplicate hints: /page and /page/ both crawled.
@@ -1056,7 +1056,7 @@ def cross_page_checks(pages):
     for base, variants in slash.items():
         if len(variants) > 1:
             issues.append(issue(
-                "minor", "SEO",
+                "minor", "Bugs",
                 f"Trailing-slash duplicate URLs both reachable: "
                 f"{' and '.join(sorted(variants))} - pick one form, "
                 "301-redirect the other, and canonicalise consistently",
@@ -1065,19 +1065,19 @@ def cross_page_checks(pages):
     for p in pages:
         if (p.get("depth") or 0) > 3:
             issues.append(issue(
-                "info", "SEO",
+                "info", "Bugs",
                 f"Deep page: {p.get('path')} is {p['depth']} clicks "
                 "from the homepage in the crawl graph (aim <= 3)",
                 page_url=p.get("url", ""),
                 evidence={"depth": p["depth"],
                           "inbound": p.get("inbound")}))
         if (p.get("path") or "/") != "/" and p.get("inbound") == 0:
-            issues.append(("info", "SEO",
+            issues.append(("info", "Bugs",
                            f"Possible orphan page (no inbound internal links "
                            f"found in crawl): {p.get('path') or p['url']}"))
         if p.get("internal_links") is not None and p["internal_links"] < 2 \
                 and (p.get("path") or "/") != "/":
-            issues.append(("minor", "SEO",
+            issues.append(("minor", "Bugs",
                            f"{p.get('path')} has only "
                            f"{p['internal_links']} internal link(s)"))
     return issues
@@ -1333,7 +1333,7 @@ def deep_checks(parser, final_url, issues, homepage=None, css_text=None,
                            "No FAQPage schema - missing answer-engine "
                            "(Google AI Overview / ChatGPT) visibility"))
         if "BreadcrumbList" not in schema_types:
-            issues.append(("minor", "SEO", "No BreadcrumbList schema"))
+            issues.append(("minor", "Bugs", "No BreadcrumbList schema"))
 
     # --- SEO basics (incl. heading order, image filenames, internal links)
     issues.extend(seo_checks(parser, final_url))
@@ -1374,7 +1374,7 @@ def deep_checks(parser, final_url, issues, homepage=None, css_text=None,
                                  r"images|media)(/|$|\*)", d)]
             for d in blocking[:5]:
                 issues.append(issue(
-                    "major" if d in ("/", "/*") else "minor", "SEO",
+                    "major" if d in ("/", "/*") else "minor", "Bugs",
                     f"robots.txt Disallow: {d} may block important "
                     f"pages/assets from crawlers",
                     page_url=robots_url,
@@ -1385,7 +1385,7 @@ def deep_checks(parser, final_url, issues, homepage=None, css_text=None,
                               "all_disallows": disallows[:10]}))
             if not sitemap_lines:
                 issues.append(issue(
-                    "minor", "SEO",
+                    "minor", "Bugs",
                     "robots.txt has no Sitemap: line pointing to the "
                     "sitemap URL",
                     page_url=robots_url,
@@ -1414,7 +1414,7 @@ def deep_checks(parser, final_url, issues, homepage=None, css_text=None,
             info["sitemap_url_count"] = len(locs)
             if not locs:
                 issues.append(issue(
-                    "major", "SEO",
+                    "major", "Bugs",
                     "sitemap.xml contains no <loc> URLs (empty or a "
                     "sitemap index the auditor could not expand)",
                     page_url=sitemap_url,
@@ -1428,7 +1428,7 @@ def deep_checks(parser, final_url, issues, homepage=None, css_text=None,
                     sev = "info" if is_bot_or_auth_block(sample, code) \
                         else "major"
                     issues.append(issue(
-                        sev, "SEO",
+                        sev, "Bugs",
                         f"Sitemap URL returns HTTP {code or 'timeout'}: "
                         f"{sample[:120]}",
                         page_url=sitemap_url,
@@ -2079,7 +2079,7 @@ def url_structure_issues(urls, final_url=""):
                 continue
             seen.add(key)
             issues.append(issue(
-                "minor", "SEO", f"URL structure: {problem}: {url[:120]}",
+                "minor", "Bugs", f"URL structure: {problem}: {url[:120]}",
                 page_url=url,
                 location=_loc(url, "a", "href", url),
                 evidence={"url": url, "path": path,
@@ -2094,7 +2094,7 @@ def anchor_text_issues(parser, final_url=""):
         if text in _GENERIC_ANCHORS and rec["href"] not in seen:
             seen.add(rec["href"])
             issues.append(issue(
-                "minor", "SEO",
+                "minor", "Bugs",
                 f"Generic anchor text \"{rec['text'].strip()}\" -> "
                 f"{rec['href'][:100]}",
                 page_url=final_url,
@@ -2117,7 +2117,7 @@ def technical_seo_checks(parser, final_url=""):
         norm = lambda u: u.rstrip("/").lower()  # noqa: E731
         if final_url and norm(canon) != norm(here):
             issues.append(issue(
-                "minor", "SEO",
+                "minor", "Bugs",
                 f"Canonical points to a different URL: {canon} "
                 f"(this page: {here}) - confirm this is intentional, "
                 "otherwise this page will not be indexed",
@@ -2129,7 +2129,7 @@ def technical_seo_checks(parser, final_url=""):
     robots = parser.robots_meta.lower()
     if "nofollow" in robots:
         issues.append(issue(
-            "minor", "SEO",
+            "minor", "Bugs",
             f"Homepage robots meta includes nofollow "
             f"(content=\"{parser.robots_meta}\")",
             page_url=final_url,
@@ -2142,7 +2142,7 @@ def technical_seo_checks(parser, final_url=""):
         langs = [h["hreflang"].lower() for h in parser.hreflang_links]
         if "x-default" not in langs:
             issues.append(issue(
-                "info", "SEO",
+                "info", "Bugs",
                 f"{len(langs)} hreflang link(s) ({', '.join(langs[:6])}) "
                 "but no hreflang=\"x-default\" fallback",
                 page_url=final_url,
@@ -2220,7 +2220,7 @@ def crawl_pages(start_url, homepage_parser, max_pages, progress=None):
             page_issues.append(("minor", "Performance",
                                 f"{path} TTFB {r['ttfb_ms']} ms"))
         if status < 400 and not parser.clean_title:
-            page_issues.append(("major", "SEO", f"{path} missing <title>"))
+            page_issues.append(("major", "Bugs", f"{path} missing <title>"))
         h1s = [h for lvl, h in parser.headings if lvl == 1]
         if status < 400 and len(h1s) == 0:
             page_issues.append(("minor", "Accessibility",
@@ -2243,7 +2243,7 @@ def crawl_pages(start_url, homepage_parser, max_pages, progress=None):
             robots_low = parser.robots_meta.lower()
             if "noindex" in robots_low:
                 page_issues.append(issue(
-                    "critical", "SEO",
+                    "critical", "Bugs",
                     f"{path} has robots noindex "
                     f"(content=\"{parser.robots_meta}\") - it will be "
                     "removed from Google",
@@ -2260,7 +2260,7 @@ def crawl_pages(start_url, homepage_parser, max_pages, progress=None):
                 if canon.rstrip("/").lower() != \
                         final_url.rstrip("/").lower():
                     page_issues.append(issue(
-                        "minor", "SEO",
+                        "minor", "Bugs",
                         f"{path} canonical points elsewhere: {canon}",
                         page_url=final_url,
                         location=_loc(final_url, "link", "href",
@@ -2390,9 +2390,9 @@ def run_audit(url, max_pages=None, max_links=None, out_dir=None,
         issues.append(("minor", "Performance",
                        f"Homepage HTML took {home['load_ms']} ms to load"))
     if not parser.clean_title:
-        issues.append(("major", "SEO", "Missing <title>"))
+        issues.append(("major", "Bugs", "Missing <title>"))
     if not parser.meta_description:
-        issues.append(("minor", "SEO", "Missing meta description"))
+        issues.append(("minor", "Bugs", "Missing meta description"))
     if is_web and urlparse(final_url).scheme != "https":
         issues.append(("critical", "Security",
                        "Site is not served over HTTPS"))
@@ -2472,7 +2472,7 @@ def run_audit(url, max_pages=None, max_links=None, out_dir=None,
                     (301, 302, 303, 307, 308)]
             if len(hops) >= 2:
                 issues.append(issue(
-                    "minor", "SEO",
+                    "minor", "Bugs",
                     f"Redirect chain ({len(hops)} hops): "
                     + " -> ".join(c["url"] for c in chain),
                     page_url=final_url,
@@ -2481,7 +2481,7 @@ def run_audit(url, max_pages=None, max_links=None, out_dir=None,
                     evidence={"chain": chain, "hops": len(hops)}))
             elif len(hops) == 1 and chain[-1]["status"] < 400:
                 issues.append(issue(
-                    "info", "SEO",
+                    "info", "Bugs",
                     f"Internal link redirects ({hops[0]['status']}): "
                     f"{link} -> {chain[-1]['url']} - link directly to "
                     "the final URL",
@@ -2509,7 +2509,7 @@ def run_audit(url, max_pages=None, max_links=None, out_dir=None,
         ok_variants = [v for v, code in served if code == 200]
         if len(ok_variants) > 1:
             issues.append(issue(
-                "minor", "SEO",
+                "minor", "Bugs",
                 "Multiple host variants serve HTTP 200 without "
                 f"redirecting to one canonical host: "
                 f"{', '.join(ok_variants)}",
@@ -2761,7 +2761,7 @@ def render_html(r):
     by_cat = r.get("issues_by_category") or {}
     sev_counts = {s: sum(1 for i in r["issues"] if i["severity"] == s)
                   for s in ("critical", "major", "minor", "info")}
-    icons = {"Bugs": "🐞", "SEO": "🔎", "GEO/AEO": "✨", "Fonts": "🔤",
+    icons = {"Bugs": "🐞", "Bugs": "🔎", "GEO/AEO": "✨", "Accessibility": "🔤",
              "Performance": "⚡", "Mobile": "📱", "Accessibility": "♿",
              "Security": "🛡️"}
     cards = ""

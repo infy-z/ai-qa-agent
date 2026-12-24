@@ -4,7 +4,7 @@
 //! source of truth. Internal x-ai/* style events (not DAP wire protocol).
 use serde::{Deserialize, Serialize};
 
-pub const PRODUCT_NAME: &str = "DebugAgent";
+pub const PRODUCT_NAME: &str = "Anexo - Debug Agent";
 pub const PRODUCT_TAGLINE: &str = "AI Debugging Workspace";
 pub const CATEGORIES: [&str; 7] = ["Bugs", "Console", "Network", "Performance",
     "Mobile", "Accessibility", "Security"]; // debugging pivot: marketing categories removed

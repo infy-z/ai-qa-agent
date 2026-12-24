@@ -1,0 +1,2 @@
+playwright
+pydantic>=2.9

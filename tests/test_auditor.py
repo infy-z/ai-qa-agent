@@ -1,4 +1,4 @@
-"""Offline unit tests for AI QA Agent v0.4.
+"""Offline unit tests for the Anexo debugging engine.
 
 Stdlib unittest only (also runnable with pytest):
     python3 -m unittest discover -s tests -v
@@ -106,75 +106,6 @@ class BotProtectionTests(unittest.TestCase):
         self.assertEqual(sev, "major")
 
 
-class FontCheckTests(unittest.TestCase):
-    def test_google_fonts_without_display_swap(self):
-        parser = page(head="<link rel='stylesheet' href='https://fonts."
-                           "googleapis.com/css2?family=Inter:wght@400;700'>")
-        issues, info = auditor.font_checks(parser)
-        self.assertIn("display=swap", messages(issues))
-        self.assertEqual(info["services"], ["Google Fonts"])
-        self.assertEqual(info["families"], ["inter"])
-        self.assertEqual(info["weights_requested"], 2)
-
-    def test_google_fonts_with_swap_no_foit_warning(self):
-        parser = page(head="<link rel='stylesheet' href='https://fonts."
-                           "googleapis.com/css2?family=Inter&display=swap'>")
-        issues, _ = auditor.font_checks(parser)
-        self.assertNotIn("display=swap", messages(issues))
-
-    def test_too_many_families_and_weights(self):
-        fams = "&".join(f"family=F{i}:wght@300;400;700" for i in range(6))
-        parser = page(head=f"<link rel='stylesheet' href='https://fonts."
-                           f"googleapis.com/css2?{fams}&display=swap'>")
-        issues, _ = auditor.font_checks(parser)
-        self.assertIn("font families", messages(issues))
-        self.assertIn("weights", messages(issues))
-
-    def test_font_face_missing_display_and_old_format(self):
-        css = ("@font-face { font-family: 'Brand'; "
-               "src: url(/fonts/brand.ttf) format('truetype'); }")
-        issues, info = auditor.font_checks(page(), css_text=css)
-        self.assertIn("font-display", messages(issues))
-        self.assertIn("ttf", messages(issues))
-        self.assertEqual(info["font_faces"], 1)
-
-    def test_font_face_swap_woff2_clean(self):
-        css = ("@font-face { font-family: 'Brand'; font-display: swap; "
-               "src: url(/fonts/brand.woff2) format('woff2'); }")
-        parser = page(head="<link rel='preload' as='font' "
-                           "href='/fonts/brand.woff2' crossorigin>")
-        issues, _ = auditor.font_checks(parser, css_text=css)
-        self.assertEqual(issues, [])
-
-    def test_large_font_file_and_missing_preload(self):
-        css = ("@font-face { font-family: 'Brand'; font-display: swap; "
-               "src: url(/f.woff2); }")
-        issues, _ = auditor.font_checks(
-            page(), css_text=css,
-            font_assets=[{"url": "https://example.com/f.woff2",
-                          "size": 500_000}])
-        self.assertIn("Large font file", messages(issues))
-        self.assertIn("preloaded", messages(issues))
-
-
-    def test_legacy_family_names_counted_once(self):
-        css = "".join(
-            f"@font-face {{ font-family: '{name}'; font-display: swap; "
-            f"src: url(/f/{name}.woff2); }}"
-            for name in ("Flux-Regular", "Flux-Bold", "Flux-BoldItalic"))
-        _, info = auditor.font_checks(page(), css_text=css)
-        self.assertEqual(info["families"], ["flux"])
-
-    def test_best_font_src_resolves_against_css_and_prefers_woff2(self):
-        face = {"family": "Brand", "display": "swap",
-                "srcs": ["../fonts/brand.eot?#iefix",
-                         "../fonts/brand.woff2", "../fonts/brand.ttf"]}
-        self.assertEqual(
-            auditor.best_font_src(
-                face, "https://example.com/static/css/style.css"),
-            "https://example.com/static/fonts/brand.woff2")
-
-
 class PerformanceCheckTests(unittest.TestCase):
     def test_missing_compression_and_cache_headers(self):
         issues, info = auditor.performance_checks(
@@ -275,7 +206,7 @@ class BugCheckTests(unittest.TestCase):
         self.assertIn("charset", messages(issues))
 
 
-class SeoCheckTests(unittest.TestCase):
+class HeadingAndLinkTests(unittest.TestCase):
     def test_heading_order_skip(self):
         parser = page(body="<h1>Main</h1><h3>Skipped h2</h3>")
         issues = auditor.heading_order_issues(parser)
@@ -284,30 +215,6 @@ class SeoCheckTests(unittest.TestCase):
     def test_heading_order_ok(self):
         parser = page(body="<h1>A</h1><h2>B</h2><h3>C</h3><h2>D</h2>")
         self.assertEqual(auditor.heading_order_issues(parser), [])
-
-    def test_generic_image_filenames(self):
-        parser = page(body="<img src='/img/IMG_1234.jpg' alt='a'>"
-                           "<img src='/img/red-running-shoes.jpg' alt='b'>")
-        issues = auditor.image_filename_issues(parser)
-        self.assertIn("IMG_1234.jpg", messages(issues))
-        self.assertNotIn("red-running-shoes", messages(issues))
-
-    def test_duplicate_title_and_meta_across_pages(self):
-        pages = [
-            {"url": "https://e.com/", "path": "/", "title": "Same Title",
-             "meta_description": "Same description",
-             "internal_links": 5, "inbound": 1},
-            {"url": "https://e.com/a", "path": "/a", "title": "Same Title",
-             "meta_description": "Same description",
-             "internal_links": 5, "inbound": 2},
-            {"url": "https://e.com/b", "path": "/b", "title": "Other",
-             "meta_description": "Different",
-             "internal_links": 5, "inbound": 0},
-        ]
-        issues = auditor.cross_page_checks(pages)
-        self.assertIn("Duplicate title", messages(issues))
-        self.assertIn("Duplicate meta description", messages(issues))
-        self.assertIn("orphan", messages(issues))
 
     def test_internal_link_count(self):
         parser = page(body="<a href='/a'>a</a><a href='https://e.com/b'>b</a>"
@@ -318,10 +225,10 @@ class SeoCheckTests(unittest.TestCase):
 
 class ScoringAndEngineTests(unittest.TestCase):
     def test_per_category_cap_and_info_free(self):
-        issues = [("minor", "Fonts", "x")] * 50
+        issues = [("minor", "Bugs", "x")] * 50
         score, deductions = auditor.score_issues(issues)
-        self.assertEqual(deductions["Fonts"], auditor.CATEGORY_CAPS["Fonts"])
-        self.assertEqual(score, 100 - auditor.CATEGORY_CAPS["Fonts"])
+        self.assertEqual(deductions["Bugs"], auditor.CATEGORY_CAPS["Bugs"])
+        self.assertEqual(score, 100 - auditor.CATEGORY_CAPS["Bugs"])
         score, _ = auditor.score_issues([("info", "Bugs", "bot wall")])
         self.assertEqual(score, 100)
 

@@ -66,14 +66,6 @@ def platform_checks(parser, html_text, final_url, detection):
     low = text.lower()
     links = [h for h, _ in getattr(parser, "links", [])]
     if platform == "Shopify":
-        has_product_schema = '"@type": "product"' in low.replace(
-            " ", "") or '"@type":"product"' in low.replace(" ", "")
-        if "/products/" in (final_url or "") and not has_product_schema:
-            issues.append(_issue(
-                "minor", "SEO",
-                "Shopify product page has no Product structured data - "
-                "price/availability rich results may be missing",
-                page_url=final_url))
         if not any("/cart" in h for h in links):
             issues.append(_issue(
                 "info", "Bugs",
@@ -104,18 +96,12 @@ def platform_checks(parser, html_text, final_url, detection):
                 f"WordPress version exposed via generator meta "
                 f"('{detection['generator']}') - consider removing it",
                 page_url=final_url))
-        if "?p=" in (final_url or "") or "?page_id=" in (final_url or ""):
-            issues.append(_issue(
-                "minor", "SEO",
-                "WordPress plain permalink (?p=) in URL - switch to "
-                "post-name permalinks for readable URLs",
-                page_url=final_url))
     elif platform == "SPA":
         issues.append(_issue(
-            "info", "SEO",
-            "SPA detected: server HTML may be near-empty, so crawlers/AI "
-            "that do not render JS see little content - consider SSR/"
-            "prerendering for key pages (verify rendered vs server HTML)",
+            "info", "Bugs",
+            "SPA detected: server HTML may be near-empty, so content "
+            "depends entirely on JS rendering - verify rendered vs "
+            "server HTML and check for hydration errors",
             page_url=final_url,
             evidence={"platform_evidence": detection["evidence"]}))
     else:  # Static HTML

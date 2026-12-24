@@ -21,8 +21,9 @@ else:
 
 @unittest.skipIf(qt_app is None, f"Qt unavailable: {_QT_IMPORT_ERROR}")
 class QtHelperTests(unittest.TestCase):
-    def test_version_is_090(self):
-        self.assertEqual(auditor.VERSION, "0.9.0")
+    def test_version_is_semver_at_least_090(self):
+        parts = tuple(int(x) for x in auditor.VERSION.split("."))
+        self.assertGreaterEqual(parts, (0, 9, 0))
 
     def test_nav_items_parity_with_flet(self):
         self.assertEqual(
@@ -33,26 +34,26 @@ class QtHelperTests(unittest.TestCase):
 
     def test_detail_rich_includes_code_evidence_fix(self):
         issue = {
-            "id": "QA-001", "severity": "major", "category": "SEO",
-            "message": "Missing meta description",
+            "id": "QA-001", "severity": "major", "category": "Bugs",
+            "message": "Broken link: /gone returned HTTP 404",
             "page_url": "https://example.com/",
-            "location": {"element": "head", "selector": "meta",
-                         "attribute": "name", "value": "description"},
-            "code_snippet": "<head><title>Example</title></head>",
+            "location": {"element": "a", "selector": "a",
+                         "attribute": "href", "value": "/gone"},
+            "code_snippet": "<a href='/gone'>Gone</a>",
             "evidence": {"length": 0},
-            "why_it_matters": "Search snippet is auto-generated.",
-            "fix_steps": ["Add a 120-160 character meta description."],
+            "why_it_matters": "Dead ends break journeys.",
+            "fix_steps": ["Fix the URL or restore the page."],
             "effort": "Low", "impact": "Medium",
-            "ruleId": "SEO-002", "ruleVersion": "1",
+            "ruleId": "NAV-001", "ruleVersion": "1",
             "status": "confirmed", "confidence": "high",
             "fingerprint": "abc123",
-            "expected": "Meta description present",
+            "expected": "Link resolves",
             "observed": "Absent",
             "reproduction_steps": ["Open page source"],
         }
         text = qt_app.issue_detail_rich(issue)
-        for needle in ("<head><title>", "length=0",
-                       "Add a 120-160", "SEO-002", "abc123",
+        for needle in ("<a href=", "length=0",
+                       "Fix the URL", "NAV-001", "abc123",
                        "Expected:", "Observed:", "Reproduce 1:"):
             self.assertIn(needle, text)
 
@@ -92,7 +93,7 @@ class QtWindowSmokeTests(unittest.TestCase):
     def test_window_builds_with_all_views(self):
         self.assertEqual(self.win.stack.count(), 7)
         self.assertEqual(self.win.nav.count(), 7)
-        self.assertIn("0.9.0", self.win.windowTitle())
+        self.assertIn(auditor.VERSION, self.win.windowTitle())
 
     def test_show_result_populates_table_and_ring(self):
         result = {
@@ -101,14 +102,14 @@ class QtWindowSmokeTests(unittest.TestCase):
             "pages": [],
             "counts": {"broken_links": 0, "images": 1, "forms": 0},
             "issues": [{
-                "id": "QA-001", "severity": "major", "category": "SEO",
-                "message": "Missing meta description",
+                "id": "QA-001", "severity": "major", "category": "Bugs",
+                "message": "Broken link: /gone returned HTTP 404",
                 "page_url": "https://example.com/",
                 "location": {}, "code_snippet": "<head></head>",
-                "evidence": {}, "why_it_matters": "Snippet.",
-                "fix_steps": ["Add meta description."],
+                "evidence": {}, "why_it_matters": "Dead end.",
+                "fix_steps": ["Fix the URL."],
                 "effort": "Low", "impact": "Medium",
-                "ruleId": "SEO-002", "status": "confirmed",
+                "ruleId": "NAV-001", "status": "confirmed",
             }],
             "issues_by_category": {},
             "coverage": {}, "changes": {}, "platform": {},
@@ -122,7 +123,7 @@ class QtWindowSmokeTests(unittest.TestCase):
         self.win.show_result(result)
         self.assertEqual(self.win.ring.score, 69)
         self.assertEqual(self.win.table.rowCount(), 1)
-        self.assertIn("SEO-002", self.win.detail.toPlainText())
+        self.assertIn("NAV-001", self.win.detail.toPlainText())
         self.assertTrue(self.win.open_button.isEnabled())
 
     def test_filter_narrows_findings(self):

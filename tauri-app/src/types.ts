@@ -1,4 +1,14 @@
-export const PRODUCT = { name: "DebugAgent", tagline: "AI Debugging Workspace", formerly: "AI QA Agent" } as const;
+export const PRODUCT = { name: "Anexo - Debug Agent", shortName: "Anexo", tagline: "Local-first AI debugging for websites, web applications and software", version: "1.0.0", creator: "Md Zahid", studio: "Fyntirix" } as const;
+/** Obsidian 8-screen flow (DESIGN_SYSTEM.md): Boot, then seven working screens. */
+export const SCREENS = ["Launchpad", "Diagnostics", "Telemetry", "Reports", "Capabilities", "About"] as const;
+export type Screen = (typeof SCREENS)[number];
+export const MODES = [
+  { id: "web", label: "Web URL", hint: "Website / web app session" },
+  { id: "attach", label: "Live Browser Attach", hint: "CDP rolling capture" },
+  { id: "software", label: "Software / PID", hint: "Launch a command or attach to a process" },
+  { id: "logs", label: "Logs / OTLP", hint: "Tail log files or listen on 127.0.0.1:4318" },
+] as const;
+export type ModeId = (typeof MODES)[number]["id"];
 export interface Issue { severity: string; category: string; message: string;
   page_url?: string; ruleId?: string; location?: Record<string, unknown>;
   evidence?: unknown; why?: string; fix_steps?: string[]; code_snippet?: string;
@@ -9,8 +19,7 @@ export interface AuditResult { score: number; final_url: string; status: number;
   pages_crawled?: { url: string; load_ms?: number }[]; telemetry?: any; audited_at?: string; }
 export interface Provider { kind: string; model: string; base_url?: string | null; has_key: boolean; }
 export const CATEGORIES = ["Bugs","Console","Network","Performance","Mobile","Accessibility","Security"];
-// Debugging pivot 2026-12-23: marketing-audit categories removed from product;
-// Python engine checks deprecated/hidden by sidecar filter, not deleted.
+// Anexo is debugging-only: marketing-audit categories are not part of the product.
 export const CONTACT = { name: "Md Zahid", email: "zahidmd248@gmail.com", mobile: "+91 9315102817" };
 export const demoResult: AuditResult = {
   score: 69, final_url: "https://example.com/", status: 200, title: "Example Domain",

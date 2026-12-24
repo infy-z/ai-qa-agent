@@ -32,10 +32,8 @@ class GlassHelperTests(unittest.TestCase):
 
     def test_fix_hints(self):
         self.assertIn("Fix the URL", glass_app.fix_hint(issue("major")))
-        self.assertIn("font-display", glass_app.fix_hint(
-            issue("minor", "Fonts", "Missing font-display: swap")))
         self.assertEqual(glass_app.fix_hint(
-            issue("minor", "SEO", "Something unusual")), "")
+            issue("minor", "Security", "Something unusual")), "")
 
     def test_all_categories_have_meta(self):
         for cat in auditor.CATEGORIES:
@@ -49,19 +47,18 @@ class GlassReportTests(unittest.TestCase):
             "score": 69, "status": 200, "load_ms": 900, "ttfb_ms": 800,
             "counts": {"links": 3, "links_checked": 2, "broken_links": 1,
                        "images": 4, "forms": 1, "buttons": 2},
-            "issues": [issue("major"), issue("minor", "SEO",
-                                             "Missing meta description")],
+            "issues": [issue("major"), issue("minor", "Performance",
+                                             "Slow HTML response")],
             "issues_by_category": {
                 cat: ([issue("major")] if cat == "Bugs" else
-                      [issue("minor", "SEO", "Missing meta description")]
-                      if cat == "SEO" else [])
+                      [issue("minor", "Performance", "Slow HTML response")]
+                      if cat == "Performance" else [])
                 for cat in auditor.CATEGORIES},
             "deep": {"performance": {"page_weight_sampled_bytes": 500000,
                                      "request_estimate": 12,
                                      "dom_elements": 300,
                                      "compression": "gzip"},
-                     "fonts": {"services": ["Google Fonts"],
-                               "families": ["Inter"]}},
+                    },
             "mobile": {"viewport": "width=device-width",
                        "media_queries": 3, "fixed_wide_elements": 0},
             "pages_crawled": [{"path": "/about", "status": 200,
@@ -71,9 +68,9 @@ class GlassReportTests(unittest.TestCase):
     def test_html_report_glass_and_complete(self):
         out = auditor.render_html(self._result())
         for needle in ("backdrop-filter:blur", "69", "Needs work",
-                       "Bugs", "SEO", "Performance", "Accessibility",
-                       "Broken link", "Missing meta description",
-                       "Pages crawled", "/about", "Google Fonts",
+                       "Bugs", "Performance", "Accessibility",
+                       "Broken link", "Slow HTML response",
+                       "Pages crawled", "/about",
                        f"DebugAgent v{auditor.VERSION}"):
             self.assertIn(needle, out)
 

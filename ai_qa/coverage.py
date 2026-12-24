@@ -4,8 +4,8 @@ skipped with a reason and excluded from denominators — never passed.
 """
 from .rules import rules_by_category
 
-CATEGORIES = ("Bugs", "SEO", "GEO/AEO", "Fonts", "Performance",
-              "Mobile", "Accessibility", "Security")
+CATEGORIES = ("Bugs", "Performance", "Mobile", "Accessibility",
+              "Security")
 
 
 def skipped_checks(browser_extras=None, platform=""):
@@ -27,14 +27,6 @@ def skipped_checks(browser_extras=None, platform=""):
         {"check": "Visual baseline comparison",
          "category": "Mobile",
          "reason": "Roadmap Phase 4 — needs approved screenshots"},
-        {"check": "AI explanations/drafts",
-         "category": "GEO/AEO",
-         "reason": "Optional connector, not configured — deterministic "
-                   "mode (no AI key needed)"},
-        {"check": "Search Console / Ahrefs data",
-         "category": "SEO",
-         "reason": "Optional connectors, not connected — built-in "
-                   "crawler used"},
     ]
     if not browser_extras:
         skipped.append(
@@ -47,6 +39,8 @@ def skipped_checks(browser_extras=None, platform=""):
 
 def build_coverage(issues, pages=None, browser_extras=None,
                    platform="", links_checked=0, links_total=0):
+    issues = [i for i in issues
+              if i.get("category") in CATEGORIES]
     by_cat_rules = rules_by_category()
     failed_rules = {}
     for i in issues:
