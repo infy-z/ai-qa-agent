@@ -45,7 +45,7 @@ dominators, DWARF, Electron (size/RAM/maintenance).
 - [x] Debug view, Logs, Waterfall, Performance/state, AI Copilot BYOK + sandbox
 - [x] Projects/history table wired to SQLite (sidecar list_projects, click loads URL)
 - [x] Open/export report buttons (MD/HTML/JSON), cancel button (kills sidecar)
-- [x] PyInstaller sidecar spec + build-sidecar.sh + build-debugagent.yml workflow (binary built in CI per platform; dev uses python3 + script)
+- [x] PyInstaller sidecar spec + build-sidecar.sh + release-desktop.yml workflow (binary built in CI per platform; dev uses python3 + script)
 - [ ] Signed/notarized packages; auto-update
 
 ## 4-platform workflow plan

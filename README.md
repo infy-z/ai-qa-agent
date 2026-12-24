@@ -95,10 +95,10 @@ anexo-cli --healthcheck
 
 | Platform | Package |
 |---|---|
-| Windows x64 | NSIS installer (`.msi` also attached) |
-| macOS — Apple Silicon | `aarch64` DMG |
-| macOS — Intel | `x64` DMG |
-| Linux x64 | Single AppImage — no install, no root |
+| Windows x64 | `Anexo-Debug-Agent-Windows.zip` |
+| macOS — Apple Silicon | `Anexo-Debug-Agent-macOS-AppleSilicon.zip` |
+| macOS — Intel | `Anexo-Debug-Agent-macOS-Intel.zip` |
+| Linux x64 | `Anexo-Debug-Agent-Linux.AppImage` — single file, no install, no root |
 
 Every version stays downloadable; old releases are never removed. Builds are
 unsigned unless signing secrets are configured in CI, so SmartScreen or

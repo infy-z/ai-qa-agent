@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="assets/hero.svg" alt="Anexo - Debug Agent v1.0 animated debugging pipeline" width="100%">
+<img src="assets/hero.svg" alt="Anexo Debug Agent v1.0 debugging pipeline" width="100%">
 
 <img src="branding/anexo-logo-final.webp" alt="Anexo logo — orbit ring around a spark core" width="120">
 
-# 🚀 Anexo — Debug Agent v1.0.0
+# Anexo Debug Agent v1.0.0 — Agentic Debugging Workspace
 
 ### Local-first AI debugging for websites, web applications &amp; software
 
@@ -17,7 +17,7 @@
 
 ## ✨ The v1.0 update
 
-**Anexo — Debug Agent** is the biggest update in this product's history:
+**Anexo Debug Agent** is the biggest update in this product's history:
 the v1.0 identity of **DebugAgent** (v0.9), formerly **AI QA Agent** (≤ v0.8).
 It is an **in-place upgrade, not a rewrite** — your projects, history and
 BYOK keys migrate automatically (with a `.bak` backup before any database
@@ -46,10 +46,10 @@ performance remains only as a debugging signal.
 
 | Platform | Package | Run |
 |---|---|---|
-| 🪟 Windows x64 | `…_x64-setup.exe` (NSIS; `.msi` also attached) | Run installer; SmartScreen → **More info → Run anyway** if unsigned |
-| 🍎 macOS Apple Silicon (M1–M4) | `…_aarch64.dmg` | Drag to Applications; right-click → **Open** if Gatekeeper asks |
-| 🍎 macOS Intel | `…_x64.dmg` | Drag to Applications; right-click → **Open** if Gatekeeper asks |
-| 🐧 Linux x64 | `…_amd64.AppImage` (**single file**) | `chmod +x Anexo*.AppImage && ./Anexo*.AppImage` |
+| Windows x64 | `Anexo-Debug-Agent-Windows.zip` | Unzip, run installer/app; SmartScreen → **More info → Run anyway** if unsigned |
+| macOS Apple Silicon (M1–M4) | `Anexo-Debug-Agent-macOS-AppleSilicon.zip` | Unzip, drag app to Applications; right-click → **Open** if Gatekeeper asks |
+| macOS Intel | `Anexo-Debug-Agent-macOS-Intel.zip` | Unzip, drag app to Applications; right-click → **Open** if Gatekeeper asks |
+| Linux x64 | `Anexo-Debug-Agent-Linux.AppImage` (**single file**) | `chmod +x Anexo-Debug-Agent-Linux.AppImage && ./Anexo-Debug-Agent-Linux.AppImage` |
 
 > 🍎 About This Mac → Chip: **Apple M1/M2/M3/M4** = `aarch64`,
 > **Intel** = `x64`.

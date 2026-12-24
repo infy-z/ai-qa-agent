@@ -7,8 +7,9 @@
 #   gh release view v1.0.0 --json assets --jq '.assets[].name' \
 #     | verify-release-assets.sh -
 #
-# Exit 0 only when: Windows installer present, macOS Apple Silicon DMG
-# present, macOS Intel DMG present, exactly one Linux AppImage, and no
+# Exit 0 only when the four exact Anexo assets are present:
+# Anexo-Debug-Agent-Windows.zip, -macOS-AppleSilicon.zip,
+# -macOS-Intel.zip, -Linux.AppImage, and no
 # stray Linux package formats. A release missing a platform (e.g. a
 # capacity-delayed macOS build) must NOT be called complete.
 set -euo pipefail
@@ -29,31 +30,34 @@ has() { printf '%s\n' "$ASSETS" | grep -qiE "$1"; }
 echo "Release assets:"
 printf '%s\n' "$ASSETS" | sed 's/^/  /'
 
-# Windows x64: NSIS setup exe (msi may accompany it, never replaces it).
-if has '(_x64-setup\.exe|windows.*\.exe)$'; then
-  note "OK  Windows x64 installer"
+# Windows x64: exact Anexo zip.
+if has '^Anexo-Debug-Agent-Windows\.zip$'; then
+  note "OK  Anexo-Debug-Agent-Windows.zip"
 else
-  bad "Missing Windows x64 installer (*_x64-setup.exe)"
+  bad "Missing Anexo-Debug-Agent-Windows.zip"
 fi
 
-# macOS Apple Silicon vs Intel: separate native DMGs, told apart by arch.
-if has 'aarch64\.dmg$|apple.?silicon.*\.dmg$'; then
-  note "OK  macOS Apple Silicon (aarch64.dmg)"
+# macOS: exact Anexo zips, separate native builds.
+if has '^Anexo-Debug-Agent-macOS-AppleSilicon\.zip$'; then
+  note "OK  Anexo-Debug-Agent-macOS-AppleSilicon.zip"
 else
-  bad "Missing macOS Apple Silicon package (*_aarch64.dmg)"
+  bad "Missing Anexo-Debug-Agent-macOS-AppleSilicon.zip"
 fi
-if has '(_x64\.dmg$|macos-intel.*\.(dmg|zip)$)'; then
-  note "OK  macOS Intel (x64.dmg)"
+if has '^Anexo-Debug-Agent-macOS-Intel\.zip$'; then
+  note "OK  Anexo-Debug-Agent-macOS-Intel.zip"
 else
-  bad "Missing macOS Intel package (*_x64.dmg)"
+  bad "Missing Anexo-Debug-Agent-macOS-Intel.zip"
 fi
 
 # Linux x64: exactly one AppImage, nothing else.
-APPIMAGES="$(count '\.appimage$')"
+APPIMAGES="$(count '^Anexo-Debug-Agent-Linux\.AppImage$')"
 if [ "$APPIMAGES" = "1" ]; then
-  note "OK  Linux x64 single AppImage"
+  note "OK  Anexo-Debug-Agent-Linux.AppImage"
 else
   bad "Linux must be exactly 1 AppImage, found $APPIMAGES"
+fi
+if has '^DebugAgent-|^AI-QA-Agent-'; then
+  bad "Stale pre-Anexo asset name present"
 fi
 if has '\.(deb|rpm)$|linux.*\.tar\.gz$'; then
   bad "Stray Linux package format (.deb/.rpm/.tar.gz) — AppImage only"
