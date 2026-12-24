@@ -3,8 +3,8 @@
 <style>
 .h{font:650 19px Inter,system-ui,sans-serif;fill:#f2f0ea}.b{font:400 14.5px Inter,system-ui,sans-serif;fill:#9aa3ae}
 .m{font:500 12.5px ui-monospace,Menlo,monospace;fill:#a79b78}.box{fill:#101318;stroke:#262b33}
-@keyframes dash{to{stroke-dashoffset:-24}}.flow{stroke:#4b5563;stroke-dasharray:4 8;animation:dash 1.6s linear infinite}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.flow{stroke:#4b5563;stroke-dasharray:4 8;}
+}
 </style>
 <text x="56" y="58" class="m">ARCHITECTURE</text>
 <g>
