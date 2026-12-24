@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="Anexo Debug Agent" width="100%">
+<img src="docs/assets/banner.png" alt="Anexo Debug Agent" width="100%">
 
 **Anexo finds the failure, proves the root cause, and verifies the fix — locally.**
 
