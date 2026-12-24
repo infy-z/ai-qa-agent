@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="430" viewBox="0 0 1200 430" role="img" aria-label="Anexo architecture: React interface, Rust core, Python capture sidecar, local OTLP and MCP endpoints.">
+<rect width="1200" height="430" rx="20" fill="#0b0d10"/><rect x=".5" y=".5" width="1199" height="429" rx="20" fill="none" stroke="#262b33"/>
+<style>
+.h{font:650 19px Inter,system-ui,sans-serif;fill:#f2f0ea}.b{font:400 14.5px Inter,system-ui,sans-serif;fill:#9aa3ae}
+.m{font:500 12.5px ui-monospace,Menlo,monospace;fill:#a79b78}.box{fill:#101318;stroke:#262b33}
+@keyframes dash{to{stroke-dashoffset:-24}}.flow{stroke:#4b5563;stroke-dasharray:4 8;animation:dash 1.6s linear infinite}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<text x="56" y="58" class="m">ARCHITECTURE</text>
+<g>
+<rect class="box" x="56" y="92" width="250" height="150" rx="14"/>
+<text x="82" y="132" class="h">Interface</text><text x="82" y="162" class="b">React 19 · Tauri 2</text><text x="82" y="188" class="b">Obsidian workspace</text><text x="82" y="214" class="b">Human approval gates</text>
+<rect class="box" x="475" y="92" width="250" height="150" rx="14"/>
+<text x="501" y="132" class="h">Rust core</text><text x="501" y="162" class="b">SQLite · 100k ring buffer</text><text x="501" y="188" class="b">Drain · EWMA · stack parser</text><text x="501" y="214" class="b">Redaction · BYOK · reports</text>
+<rect class="box" x="894" y="92" width="250" height="150" rx="14"/>
+<text x="920" y="132" class="h">Capture sidecar</text><text x="920" y="162" class="b">Python · Playwright / CDP</text><text x="920" y="188" class="b">Console · network · DOM</text><text x="920" y="214" class="b">NDJSON v1 stream</text>
+<line class="flow" x1="306" y1="167" x2="475" y2="167"/><text x="352" y="152" class="m">IPC</text>
+<line class="flow" x1="894" y1="167" x2="725" y2="167"/><text x="782" y="152" class="m">NDJSON</text>
+<rect class="box" x="56" y="292" width="516" height="82" rx="14"/>
+<text x="82" y="326" class="h">Local endpoints</text><text x="82" y="352" class="b">OTLP 127.0.0.1:4318&#8195;·&#8195;MCP 127.0.0.1:4319/mcp&#8195;·&#8195;stdio CLI</text>
+<rect class="box" x="628" y="292" width="516" height="82" rx="14"/>
+<text x="654" y="326" class="h">Outputs</text><text x="654" y="352" class="b">PDF · HTML · Markdown · .debugpack · opt-in delivery</text>
+</g></svg>
