@@ -1,5 +1,5 @@
-name: Build DebugAgent (Tauri)
-# DebugAgent v0.9 Tauri+React+Rust, 4 platforms. NOTE: workflow files
+name: Build Anexo Debug Agent (Tauri)
+# Anexo v1.0.0 Tauri+React+Rust, 4 platforms. NOTE: workflow files
 # cannot be pushed via GitHub App (403 workflows permission) — commit
 # this file via Md's Chrome: repo -> Add file -> Upload files ->
 # .github/workflows/build-debugagent.yml
@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Existing release tag to attach assets to (e.g. v0.9.0)"
+        description: "Existing release tag to attach assets to (e.g. v1.0.0)"
         required: false
-        default: "v0.9.0"
+        default: "v1.0.0"
   push:
     tags: ["v*"]
 permissions:
@@ -34,7 +34,7 @@ jobs:
       - run: cd tauri-app && npm ci && npm test && npm run build
   release:
     # Create/fix the GitHub Release BEFORE builds upload, so title/notes
-    # are DebugAgent v0.9 (old Qt workflow overwrote them) and stale Qt
+    # are Anexo v1.0.0 (old Qt workflow overwrote them) and stale Qt
     # assets are removed from v0.9+ releases.
     needs: test
     if: github.ref_type == 'tag' || inputs.release_tag != ''
@@ -46,11 +46,11 @@ jobs:
         run: |
           set -x
           TAG="${{ inputs.release_tag || github.ref_name }}"
-          TITLE="DebugAgent ${TAG} — Agentic Debugging Workspace"
+          TITLE="Anexo ${TAG} — Agentic Debugging Workspace"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "$TITLE" --notes-file docs/RELEASE-v0.9.0.md
+            gh release edit "$TAG" --title "$TITLE" --notes-file docs/RELEASE-v1.0.0.md
           else
-            gh release create "$TAG" --title "$TITLE" --notes-file docs/RELEASE-v0.9.0.md
+            gh release create "$TAG" --title "$TITLE" --notes-file docs/RELEASE-v1.0.0.md
           fi
           for a in AI-QA-Agent-Windows.zip AI-QA-Agent-Linux.tar.gz AI-QA-Agent-macOS-Intel.zip AI-QA-Agent-macOS-AppleSilicon.zip; do
             gh release delete-asset "$TAG" "$a" --yes 2>/dev/null || true
@@ -63,10 +63,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, asset: DebugAgent-Windows.zip }
-          - { os: ubuntu-latest, asset: DebugAgent-Linux.tar.gz }
-          - { os: macos-15, asset: DebugAgent-macOS-AppleSilicon.zip }
-          - { os: macos-15-intel, asset: DebugAgent-macOS-Intel.zip }
+          - { os: windows-latest, asset: Anexo-Debug-Agent-Windows.zip }
+          - { os: ubuntu-latest, asset: Anexo-Debug-Agent-Linux.AppImage }
+          - { os: macos-15, asset: Anexo-Debug-Agent-macOS-AppleSilicon.zip }
+          - { os: macos-15-intel, asset: Anexo-Debug-Agent-macOS-Intel.zip }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -91,7 +91,7 @@ jobs:
       - name: Package + attach to release
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: bash tauri-app/scripts/package-debugagent.sh "${{ matrix.asset }}" "${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name || '') }}"
+        run: bash tauri-app/scripts/package-anexo.sh "${{ matrix.asset }}" "${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name || '') }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
