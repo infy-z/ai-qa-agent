@@ -10,11 +10,11 @@ pub fn apply_platform_window_chrome(app: &App) -> tauri::Result<()> {
 
     #[cfg(target_os = "macos")]
     {
-        use tauri::{LogicalPosition, TitleBarStyle};
+        use tauri::TitleBarStyle;
         window.set_decorations(true)?;
         window.set_title_bar_style(TitleBarStyle::Overlay)?;
         window.set_title("")?;
-        let _ = window.set_traffic_light_position(LogicalPosition::new(16.0, 18.0));
+        // Traffic-light positioning API is unavailable in this Tauri version; Overlay style keeps default position.
     }
 
     #[cfg(target_os = "windows")]
