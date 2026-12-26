@@ -9,7 +9,7 @@ on:
       release_tag:
         description: "Existing release tag to attach assets to (e.g. v1.0.0)"
         required: false
-        default: "v1.1.0"
+        default: "v1.1.1"
   push:
     tags: ["v*"]
 permissions:
@@ -46,11 +46,11 @@ jobs:
         run: |
           set -x
           TAG="${{ inputs.release_tag || github.ref_name }}"
-          TITLE="Anexo v1.1.0 — Packaging & Reliability Update"
+          TITLE="Anexo v1.1.1 — Windows Fixes & Faster Boot"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "$TITLE" --notes-file docs/RELEASE-NOTES-v1.1.0.md
+            gh release edit "$TAG" --title "$TITLE" --notes-file docs/RELEASE-NOTES-v1.1.1.md
           else
-            gh release create "$TAG" --title "$TITLE" --notes-file docs/RELEASE-NOTES-v1.1.0.md
+            gh release create "$TAG" --title "$TITLE" --notes-file docs/RELEASE-NOTES-v1.1.1.md
           fi
           for a in AI-QA-Agent-Windows.zip AI-QA-Agent-Linux.tar.gz AI-QA-Agent-macOS-Intel.zip AI-QA-Agent-macOS-AppleSilicon.zip; do
             gh release delete-asset "$TAG" "$a" --yes 2>/dev/null || true
