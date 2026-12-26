@@ -3,12 +3,35 @@ manual-review tasks — shared by Markdown/HTML renderers in auditor.py.
 """
 import html as _html
 
+from .rules import FORBIDDEN_CATEGORIES
+from .telemetry import redact_value
 
-def coverage_md(result):
+
+def _clean(result, redact_pii=True):
+    """One redactor + legacy-category drop for every report section.
+
+    Secrets are always redacted; PII follows the default (on). The
+    auditor's export path applies the user's PII toggle before this,
+    and re-redacting here is idempotent.
+    """
+    clean = redact_value(result or {}, include_pii=redact_pii)
+    cov = clean.get("coverage") or {}
+    cats = cov.get("categories") or {}
+    for cat in list(cats):
+        if cat in FORBIDDEN_CATEGORIES:
+            del cats[cat]
+    cov["skipped_checks"] = [
+        s for s in cov.get("skipped_checks") or []
+        if s.get("category") not in FORBIDDEN_CATEGORIES]
+    return clean
+
+
+def coverage_md(result, redact_pii=True):
+    result = _clean(result, redact_pii)
     cov = result.get("coverage") or {}
     if not cov:
         return []
-    lines = ["## Coverage (honest counts — skipped ≠ passed)", "",
+    lines = ["## Coverage (reported counts — skipped ≠ passed)", "",
              f"Rendering: {cov.get('rendering', '')}  ",
              f"Pages crawled: {cov.get('pages_crawled', '?')} · "
              f"Links checked: {cov.get('links_checked', '?')}/"
@@ -29,7 +52,8 @@ def coverage_md(result):
     return lines
 
 
-def changes_md(result):
+def changes_md(result, redact_pii=True):
+    result = _clean(result, redact_pii)
     ch = result.get("changes") or {}
     if not ch:
         return []
@@ -43,7 +67,8 @@ def changes_md(result):
             f"{s.get('inconclusive', 0)}", ""]
 
 
-def manual_md(result):
+def manual_md(result, redact_pii=True):
+    result = _clean(result, redact_pii)
     tasks = result.get("manual_review_tasks") or []
     if not tasks:
         return []
@@ -55,7 +80,8 @@ def manual_md(result):
     return lines
 
 
-def platform_md(result):
+def platform_md(result, redact_pii=True):
+    result = _clean(result, redact_pii)
     p = result.get("platform") or {}
     if not p:
         return []
@@ -64,7 +90,8 @@ def platform_md(result):
             f"{'; '.join(p.get('evidence') or [])}", ""]
 
 
-def coverage_html(result):
+def coverage_html(result, redact_pii=True):
+    result = _clean(result, redact_pii)
     cov = result.get("coverage") or {}
     if not cov:
         return ""

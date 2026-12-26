@@ -1,5 +1,11 @@
 """SQLite local persistence (blueprint §9): projects, runs, findings
-with fingerprint lifecycle. Local file only; no secrets stored.
+with fingerprint lifecycle. Local file only.
+
+Persist boundary policy: out-of-scope legacy (SEO/GEO/font) findings
+are dropped and secrets are ALWAYS redacted before anything is
+written; PII (email/phone) is redacted unless the caller passes
+``redact_pii=False``. Reads apply the same scrub so rows written by
+older versions never surface legacy findings or secrets again.
 """
 import json
 import sqlite3
@@ -7,6 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .contracts import fingerprint
+from .rules import filter_legacy_issues, is_legacy_issue
+from .telemetry import redact_value
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects(
@@ -53,7 +61,9 @@ class Store:
     # ---------------------------------------------------------- projects
     def create_project(self, name, url, allowed_hosts=None,
                        preset="Standard", max_pages=10):
-        hosts = allowed_hosts or []
+        # Secrets/PII in a project URL (e.g. ?token=...) never persist.
+        name, url = redact_value([name, url])
+        hosts = redact_value(allowed_hosts or [])
         cur = self.db.execute(
             "INSERT OR IGNORE INTO projects(name,url,allowed_hosts,"
             "preset,max_pages,created_at) VALUES(?,?,?,?,?,?)",
@@ -65,7 +75,7 @@ class Store:
         return dict(row)
 
     def list_projects(self):
-        return [dict(r) for r in self.db.execute(
+        return [redact_value(dict(r)) for r in self.db.execute(
             "SELECT p.*, (SELECT score FROM runs WHERE project_id=p.id "
             "ORDER BY id DESC LIMIT 1) AS last_score, "
             "(SELECT started_at FROM runs WHERE project_id=p.id "
@@ -77,10 +87,10 @@ class Store:
     def get_project(self, project_id):
         row = self.db.execute("SELECT * FROM projects WHERE id=?",
                               (project_id,)).fetchone()
-        return dict(row) if row else None
+        return redact_value(dict(row)) if row else None
 
     def list_runs(self, project_id, limit=20):
-        return [dict(r) for r in self.db.execute(
+        return [redact_value(dict(r)) for r in self.db.execute(
             "SELECT * FROM runs WHERE project_id=? ORDER BY id DESC "
             "LIMIT ?", (project_id, limit))]
 
@@ -97,7 +107,12 @@ class Store:
             d = dict(r)
             d["affected_pages"] = json.loads(d["affected_pages"] or "[]")
             d["detail"] = json.loads(d["detail"] or "{}")
-            out.append(d)
+            if is_legacy_issue({"category": d.get("category", ""),
+                                "message": (d.get("detail") or {}).get(
+                                    "message", "") or d.get("title", ""),
+                                "ruleId": d.get("rule_id", "")}):
+                continue  # pre-scrub legacy row: never surface it
+            out.append(redact_value(d))
         return out
 
     def set_finding_status(self, project_id, fp, status):
@@ -110,20 +125,30 @@ class Store:
         self.db.commit()
 
     # -------------------------------------------------------------- runs
-    def record_run(self, project, result):
+    def record_run(self, project, result, redact_pii=True):
         """Persist a run + findings; return changes vs previous run.
 
         Resolved ONLY when the finding's page was comparable in this run
         (homepage or crawled page fetched OK) and the assertion no longer
         fails. Page missing/unavailable -> inconclusive, never resolved.
+
+        Legacy SEO/GEO/font findings are dropped and the whole result
+        is redacted (secrets always; PII unless ``redact_pii=False``)
+        BEFORE the first INSERT, so neither can reach the SQLite file.
         """
+        result = redact_value(result or {}, include_pii=redact_pii)
+        result["issues"] = filter_legacy_issues(result.get("issues"))
         pid = project["id"]
         comparable = {result.get("final_url", "")}
         for p in result.get("pages") or []:
             if p.get("status", 0) and p["status"] < 400:
                 comparable.add(p.get("url", ""))
         prev = {r["fingerprint"]: dict(r) for r in self.db.execute(
-            "SELECT * FROM findings WHERE project_id=?", (pid,))}
+            "SELECT * FROM findings WHERE project_id=?", (pid,))
+            if not is_legacy_issue(
+                {"category": r["category"] or "",
+                 "message": r["title"] or "",
+                 "ruleId": r["rule_id"] or ""})}
         cur = self.db.execute(
             "INSERT INTO runs(project_id,started_at,score,final_url,"
             "pages_crawled,comparable_pages) VALUES(?,?,?,?,?,?)",

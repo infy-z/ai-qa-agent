@@ -1,5 +1,5 @@
 """v0.7 Blueprint Workspace tests: persistence, lifecycle/recheck,
-coverage honesty, platform packs, rule registry, presets, a11y."""
+coverage reporting, platform packs, rule registry, presets, a11y."""
 import tempfile
 import unittest
 from pathlib import Path

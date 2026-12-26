@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { CATEGORIES, CONTACT, MODES, PRODUCT, SCREENS, demoResult } from "./types";
 
-describe("Anexo v1.0 frontend contracts", () => {
-  it("is Anexo - Debug Agent v1.0.0 by Md Zahid / Fyntirix", () => {
+describe("Anexo v1.1 frontend contracts", () => {
+  it("is Anexo - Debug Agent v1.1.0 by Md Zahid / Fyntirix", () => {
     expect(PRODUCT.name).toBe("Anexo - Debug Agent");
-    expect(PRODUCT.version).toBe("1.0.0");
+    expect(PRODUCT.version).toBe("1.1.0");
     expect(PRODUCT.creator).toBe("Md Zahid");
     expect(PRODUCT.studio).toBe("Fyntirix");
   });
@@ -13,6 +13,11 @@ describe("Anexo v1.0 frontend contracts", () => {
   });
   it("has exactly the four Launchpad session modes", () => {
     expect(MODES.map(m => m.id)).toEqual(["web", "attach", "software", "logs"]);
+  });
+  it("labels unwired Live Attach as Preview, never as working", () => {
+    const attach = MODES.find(m => m.id === "attach")!;
+    expect(attach.label).toContain("Preview");
+    expect(attach.hint).toContain("not wired");
   });
   it("has debugging categories only, nothing marketing-audit", () => {
     expect([...CATEGORIES]).toEqual(["Bugs", "Console", "Network", "Performance", "Mobile", "Accessibility", "Security"]);

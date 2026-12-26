@@ -10,7 +10,7 @@ import Debug from "./components/Debug/Debug";
 const ICONS: Record<Screen, string> = {
   Launchpad: "⌂", Diagnostics: "◎", Telemetry: "≋", Reports: "▤", Capabilities: "⬡", About: "ⓘ",
 };
-const STAGES = ["Connect & Capture", "Drain Cluster", "EWMA Anomaly", "Root-Cause Link"];
+const STAGES = ["Connect & Capture", "Analyse Findings", "Root-Cause Links", "Report"];
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const modKey = () => (isMac() ? "⌘" : "Ctrl+");
 const copy = (text: string) => navigator.clipboard?.writeText(text).catch(() => {});
@@ -52,7 +52,7 @@ export default function App() {
       const [proj, depReport] = await Promise.all([listProjects(), dependencyCheck().catch(() => null), getProviders().catch(() => [])]);
       setDeps(depReport);
       setProjects(proj.projects ?? []);
-      setBootLines(l => [...l, "Workspace ready", "AI providers loaded (BYOK, OS keychain)", "OTLP 127.0.0.1:4318 · MCP 127.0.0.1:4319", depReport ? (depReport.web_capture_ready ? "System check: sidecar + browser ready" : "System check: something needed for web capture is missing — see banner") : "System check unavailable"]);
+      setBootLines(l => [...l, "Workspace ready", "AI providers loaded (BYOK key store + preview; sending in v1.2)", "Local endpoints available: OTLP 127.0.0.1:4318 · MCP 127.0.0.1:4319 (start with a Logs/Software session)", depReport ? (depReport.web_capture_ready ? "System check: sidecar + browser ready" : "System check: something needed for web capture is missing — see banner") : "System check unavailable"]);
       setBooted(true);
     } catch (e: any) {
       setBootError(String(e?.message ?? e));
@@ -82,7 +82,9 @@ export default function App() {
           const r = await tailLog(target.trim());
           setNotice(`Log ${target}: ${(r.lines??[]).length} lines captured (redacted). OTLP ${srv.otlp} · MCP ${srv.mcp}`);
         } else {
-          setNotice(`Local servers running — OTLP ${srv.otlp} · MCP ${srv.mcp}. ${mode==="attach"?"Attach: launch Chrome with --remote-debugging-port=9222, then run a Web session against the page.":"Point your app at OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318"}`);
+          setNotice(mode==="attach"
+            ? "Live Browser Attach is Preview (coming in v1.2) — it does not capture your running browser yet. Use a Web URL session against the page instead."
+            : `Local servers running — OTLP ${srv.otlp} · MCP ${srv.mcp}. Point your app at OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 (received lines are not shown in Telemetry yet — v1.2).`);
         }
         setScreen("Telemetry");
       } catch(e:any){ setError(String(e?.message??e)); }
@@ -159,14 +161,14 @@ export default function App() {
           <b>{d.name}:</b> {d.detail}<br /><span className="muted">{d.install}</span></p>)}
         <div className="row tight"><button onClick={() => setScreen("Capabilities")}>Open system check</button>
         <button onClick={() => dependencyCheck().then(setDeps).catch(() => {})}>Re-check</button></div>
-        <p className="muted small">Software, PID, log and OTLP modes work without these.</p></section>}
+        <p className="muted small">Software/PID snapshot, log read and the local OTLP/MCP listeners work without these.</p></section>}
       {notice && <p className="notice" role="status">{notice}</p>}
       {error && <p className="error-text" role="alert">{error}</p>}
 
       {screen === "Launchpad" && <>
         <section className="hero-card">
           <h1>Debug websites, web apps &amp; software — locally, with proof.</h1>
-          <p className="muted">Capture evidence, cluster the noise, find the root cause, export the report. Nothing leaves this machine unless you send it.</p>
+          <p className="muted">Capture evidence, group the noise, see heuristic root-cause links, export the report. In v1.1 nothing is sent anywhere — BYOK sending and team delivery are Preview (v1.2).</p>
           <div className="mode-tabs" role="tablist" aria-label="Session mode">
             {MODES.map(m => <button key={m.id} role="tab" aria-selected={mode === m.id}
               className={mode === m.id ? "mode active" : "mode"} onClick={() => setMode(m.id)}>
@@ -181,11 +183,11 @@ export default function App() {
               onChange={e => setPages(Math.max(1, Math.min(50, +e.target.value || 1)))} /></label>
           </div> : <div className="row">
             <input className="grow mono" value={target} onChange={e => setTarget(e.target.value)} aria-label="Target"
-              placeholder={mode === "attach" ? "Chrome / Edge / Brave / Arc — rolling 60s capture" : mode === "software" ? "Command to launch, or a running PID" : "/path/to/app.log  ·  or OTLP on 127.0.0.1:4318"} />
+              placeholder={mode === "attach" ? "Preview — live attach arrives in v1.2" : mode === "software" ? "Command to run (30s capture), or a PID for a one-shot snapshot" : "/path/to/app.log (last 500 lines)  ·  or OTLP on 127.0.0.1:4318"} />
           </div>}
           <div className="row">
             <button className="primary big" disabled={running} onClick={() => void start()}>
-              {running ? "Running…" : "Start Session"}</button>
+              {running ? "Running…" : mode === "attach" ? "Preview — coming in v1.2" : "Start Session"}</button>
             <button className="big" onClick={() => setScreen("Reports")}>Start Report</button>
             {running && <button className="danger" onClick={stop}>Stop &amp; Inspect Partial Results</button>}
             <span className="muted small">{modKey()}Enter to start</span>
@@ -201,9 +203,9 @@ export default function App() {
         <section className="grid cards4">
           {[
             ["Full Web App Audit", "Console, network, stack traces and root cause in one pass.", () => { setMode("web"); }],
-            ["Live Interactive Attach", "Reproduce it yourself; Anexo keeps the last 60 seconds.", () => { setMode("attach"); }],
-            ["Debug Local Software / PID", "Attach to a running process, watch CPU & memory.", () => { setMode("software"); }],
-            ["Start an Engineering Report", "Evidence-first PDF / HTML / Markdown / .debugpack.", () => setScreen("Reports")],
+            ["Live Interactive Attach (Preview)", "Coming in v1.2 — not wired yet; use a Web URL session today.", () => { setMode("attach"); }],
+            ["Debug Local Software / PID", "Run a command with captured output, or snapshot a PID. Live CPU/memory watching: v1.2.", () => { setMode("software"); }],
+            ["Start an Engineering Report", "Evidence-first Markdown / HTML / JSON. PDF & .debugpack: Preview, v1.2.", () => setScreen("Reports")],
           ].map(([t, d, fn]: any) => <button key={t} className="card quick" onClick={fn}><b>{t}</b><span className="muted">{d}</span></button>)}
         </section>
 
@@ -256,7 +258,7 @@ export default function App() {
                     {selected.why && <p><b>Why it matters:</b> {selected.why}</p>}
                     {selected.expected && <p><b>Expected:</b> {selected.expected}</p>}
                     {selected.observed && <p><b>Observed:</b> {selected.observed}</p>}
-                    <p className="muted small">Root-cause chain: EWMA spike → Drain cluster → stack frame → evidence below.</p>
+                    <p className="muted small">Heuristic root-cause links are listed in Debug below. EWMA/Drain analysis on live logs is Preview (v1.2).</p>
                   </>}
                   {inspectorTab === "Evidence & Stack" && <>
                     {selected.code_snippet && <pre className="code">{selected.code_snippet}</pre>}
@@ -267,7 +269,7 @@ export default function App() {
                     {selected.fix_steps
                       ? <><b>Offline heuristic fix pack</b><ol>{selected.fix_steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>
                       : <p className="muted">No heuristic fix pack for this finding yet.</p>}
-                    <p className="muted small">BYOK deep analysis previews the redacted payload before anything is sent — see Capabilities. Write actions always need your approval.</p>
+                    <p className="muted small">BYOK in v1.1 stores your key and previews the redacted payload only — nothing is sent to a model yet (sending: v1.2). See Capabilities.</p>
                   </>}
                   {inspectorTab === "Export" && <div className="row">
                     <button onClick={() => copy(JSON.stringify(selected, null, 2))}>Copy detail JSON</button>
@@ -283,18 +285,18 @@ export default function App() {
       </>}
 
       {screen === "Telemetry" && <>
-        <div className="row">{["Log Stream", "Drain Clusters", "Waterfall", "Performance"].map(t =>
+        <div className="row">{["Log Stream", "Clusters", "Waterfall", "Performance"].map(t =>
           <button key={t} className={telemetryTab === t ? "chip active" : "chip"} onClick={() => setTelemetryTab(t)}>{t}</button>)}
-          <span className="muted small num">ring buffer {logCount.toLocaleString()}/100,000 · OTLP :4318 · MCP :4319</span></div>
-        {(telemetryTab === "Log Stream" || telemetryTab === "Drain Clusters") && <Logs result={result} />}
+          <span className="muted small num">{logCount.toLocaleString()} session events · OTLP :4318 · MCP :4319</span></div>
+        {(telemetryTab === "Log Stream" || telemetryTab === "Clusters") && <Logs result={result} />}
         {telemetryTab === "Waterfall" && <Waterfall result={result} />}
         {telemetryTab === "Performance" && <Performance result={result} />}
-        {!result && <p className="muted">Telemetry fills in during a session; OTLP events on 127.0.0.1:4318 appear here too.</p>}
+        {!result && <p className="muted">Telemetry shows the last web session. OTLP lines received on 127.0.0.1:4318 are accepted by the local listener but do not appear here yet (v1.2).</p>}
       </>}
 
       {screen === "Reports" && <section className="card">
         <h2>Report Studio</h2>
-        <p className="muted">Evidence report: console/network errors, stack traces, root cause, reproduction steps, fix packs and recheck proof. Local exports are always available; remote delivery is opt-in and redacted.</p>
+        <p className="muted">Evidence report: console/network errors, stack traces, heuristic root-cause links, reproduction steps and fix suggestions. Local Markdown/HTML/JSON export works today; PDF, .debugpack and team delivery are Preview (v1.2).</p>
         <div className="split">
           <div>
             {(Object.keys(reportOpts) as (keyof typeof reportOpts)[]).map(k =>
@@ -309,8 +311,8 @@ export default function App() {
               {reportPath && <button onClick={() => openReport(reportPath)}>Open exported report</button>}</div>
               : <p className="muted">Run a session first, then export its evidence here.</p>}
             {reportPath && <p className="muted mono small">Exported: {reportPath}</p>}
-            <h3>Opt-in delivery</h3>
-            <p className="muted small">Slack Block Kit · Teams Adaptive Card (≤28 KB) · Linear issue · GitHub issue — configured in Capabilities, sent only by the Rust core with secrets in the OS keychain.</p>
+            <h3>Opt-in delivery <span className="pill warn">Preview · coming in v1.2</span></h3>
+            <p className="muted small">Slack / Teams / Linear / GitHub delivery is <b>not wired in v1.1</b> — nothing can be sent from this screen. The payload builders exist as a library; the TLS sender and UI arrive in v1.2. Export locally and share the file meanwhile.</p>
             <div className="row tight"><a className="btnlink" href={mailto}>Email {CONTACT.name}</a>
               <a className="btnlink" href={`https://wa.me/${CONTACT.mobile.replace(/[^0-9]/g, "")}`} target="_blank" rel="noreferrer">WhatsApp</a></div>
           </div>
@@ -337,12 +339,12 @@ export default function App() {
         </section>
         <section className="grid cards3">
           {[
-            ["Local MCP Server", "127.0.0.1:4319/mcp + anexo-cli mcp — let your coding agent query findings directly.", `{"mcpServers":{"anexo":{"url":"http://127.0.0.1:4319/mcp"}}}`],
-            ["Live Browser Attach", "Chrome / Edge / Brave / Arc via CDP, rolling 60-second capture while you reproduce.", ""],
-            ["Software Process & PID", "Attach to any running app or launch a command; CPU & memory watched live.", ""],
-            ["Log Watcher & OTLP", "Tail .log / .jsonl files, or receive OpenTelemetry on the local endpoint.", "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318"],
-            ["Privacy & PII Shield", "Secrets and personal data are redacted before any AI payload or export.", ""],
-            ["Headless CI CLI", "anexo-cli runs the same engine in pipelines and as an MCP bridge.", "anexo-cli --help"],
+            ["Local MCP Server", "127.0.0.1:4319/mcp answers query_logs / get_findings, but findings are not populated from sessions yet (v1.2) — expect empty results today.", `{"mcpServers":{"anexo":{"url":"http://127.0.0.1:4319/mcp"}}}`],
+            ["Live Browser Attach (Preview)", "Coming in v1.2. CDP attach code exists in the sidecar but the app does not call it yet — no rolling capture in v1.1.", ""],
+            ["Software Process & PID", "Run a command (30s, output captured + redacted) or take a one-shot PID snapshot (name, RSS, state). Live CPU/memory monitoring: v1.2.", ""],
+            ["Log Read & OTLP Listener", "Read the last 500 lines of a log file (redacted), or receive OpenTelemetry JSON on the local endpoint. Live tailing and Telemetry display of OTLP lines: v1.2.", "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318"],
+            ["Privacy & PII Shield", "Secrets are redacted in log reads, command output and the BYOK payload preview. Nothing is sent to a model or team tool in v1.1.", ""],
+            ["Headless CI CLI (Preview)", "anexo-cli is not included in the installer yet — build it from source (tauri-app/crates/anexo-cli). Bundled CLI: v1.2.", "cargo run -p anexo-cli -- --help"],
           ].map(([t, d, snippet]) => <div key={t} className="card cap">
             <b><span className="dot" />{t}</b><p className="muted">{d}</p>
             {snippet && <div className="row tight"><code className="mono small grow">{snippet}</code>
@@ -355,7 +357,7 @@ export default function App() {
       {screen === "About" && <section className="card about">
         <img src="/anexo-logo.webp" alt="Anexo logo" width={88} height={88} />
         <h2>{PRODUCT.name} <span className="pill">v{PRODUCT.version}</span></h2>
-        <p className="muted">{PRODUCT.tagline}. Local-first: capture, clustering, EWMA anomaly detection and root-cause linking happen on this machine.</p>
+        <p className="muted">{PRODUCT.tagline}. Local-first: capture, fingerprint grouping and heuristic root-cause linking happen on this machine. Preview (v1.2): live attach, BYOK sending, delivery, PDF/.debugpack, source maps, EWMA/Drain on live logs, bundled CLI.</p>
         <div className="grid cards3">
           <div className="session-card"><b>Created by {PRODUCT.creator}</b><span className="muted">{PRODUCT.studio}</span>
             <a href={mailto}>{CONTACT.email}</a><a href={`tel:${CONTACT.mobile.replace(/\s/g, "")}`}>{CONTACT.mobile}</a></div>
@@ -363,7 +365,7 @@ export default function App() {
             <span className="muted">{isMac() ? "macOS" : /Win/.test(navigator.platform) ? "Windows" : "Linux"} · {navigator.hardwareConcurrency ?? "?"} cores</span>
             <span className="muted mono small">{inTauri() ? "Tauri desktop core attached" : "Browser preview (demo data)"}</span></div>
           <div className="session-card"><b>Stack</b>
-            <span className="muted">Tauri 2 · React 19 · Rust core · Python capture sidecar · SQLite WAL/FTS5</span></div>
+            <span className="muted">Tauri 2 · React 19 · Rust core · Python capture sidecar · local SQLite history</span></div>
         </div>
         <div className="row">
           <button onClick={() => copy(`${PRODUCT.name} v${PRODUCT.version}\n${navigator.userAgent}\ncore: ${inTauri() ? "tauri" : "browser-preview"}`)}>Copy diagnostic info</button>
@@ -376,7 +378,7 @@ export default function App() {
     <footer className="statusbar">
       <span><span className="dot" />{inTauri() ? "Rust + Python ready" : "Browser preview — demo data"}</span>
       <span className="num">OTLP :4318</span><span className="num">MCP :4319</span>
-      <span className="num">Buffer {logCount.toLocaleString()}/100k</span>
+      <span className="num">{logCount.toLocaleString()} events</span>
       <span className="muted">{modKey()}K commands · {modKey()}Enter start</span>
     </footer>
 

@@ -117,10 +117,4 @@ def platform_checks(parser, html_text, final_url, detection):
                     "from this depth",
                     page_url=final_url,
                     evidence={"relative_assets": rel[:5]}))
-        if not getattr(parser, "favicon", False):
-            issues.append(_issue(
-                "info", "Bugs",
-                "Static site: no favicon link found - browsers will "
-                "request /favicon.ico and may 404",
-                page_url=final_url))
     return issues

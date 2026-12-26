@@ -2,10 +2,10 @@
 
 <img src="docs/assets/banner.png" alt="Anexo Debug Agent" width="100%">
 
-**Anexo finds the failure, proves the root cause, and verifies the fix — locally.**
+**Anexo captures the failure evidence and groups it into findings you can act on — locally, offline, with no account.**
 
 [Download](https://github.com/infy-z/anexo-debug-agent/releases) ·
-[Release notes](docs/RELEASE-v1.0.0.md) ·
+[Release notes v1.1.0](docs/RELEASE-NOTES-v1.1.0.md) ·
 [Install guide](docs/INSTALL.md) ·
 [Changelog](CHANGELOG.md)
 
@@ -18,69 +18,116 @@
 
 ---
 
+## What's new in v1.1.0 — Packaging & Reliability Update
+
+v1.1.0 focuses on packaging and reliability. It fixes clean-machine
+packaging issues, removes the last legacy marketing-audit (SEO/GEO/font)
+findings at the source before anything is stored or exported, applies
+one redactor to exports, and marks capabilities scheduled for the next
+release as **Preview — coming in v1.2** in the app and in this README.
+
+Full notes: [docs/RELEASE-NOTES-v1.1.0.md](docs/RELEASE-NOTES-v1.1.0.md) ·
+History: [CHANGELOG.md](CHANGELOG.md). The banner above is the static
+final logo, unchanged.
+
 ## Why Anexo
 
-Most debugging tools show you errors. Anexo connects them: captured evidence is
-clustered, regressions are measured against previous runs, causes are ranked,
-and a finding is only marked resolved after a comparable recheck proves it.
+Anexo is a local-first debugging workspace for **websites, web
+applications, and software**. Point it at a URL and it runs a headless
+browser session with your installed Chrome/Edge/Brave/Arc (never
+downloaded, never bundled), captures console and network failures,
+screenshots and stack traces, groups repetitive errors by fingerprint,
+links findings with heuristic root-cause rules, and exports an
+evidence report — Markdown, HTML, or JSON — that stays on your machine.
 
-It runs **100% standalone and offline** — no account, no mandatory cloud, no
-API key required. When you want a model, bring your own: Claude, Gemini,
-OpenAI, OpenRouter, Ollama, or any OpenAI-compatible endpoint. Keys stay in
-your OS keychain, and every outbound payload is secret-redacted and previewed
-before it leaves your machine.
+It runs **standalone and offline**: no account, no mandatory cloud, no
+API key required. In v1.1 nothing is sent anywhere: BYOK model sending
+and team delivery are Preview (see Known limits). You can already store
+a provider key in your OS keychain and preview the exact redacted
+payload that v1.2 will send.
 
-## Capabilities
+**Coverage reporting** — checked, passed, failed, skipped and inconclusive
+are reported separately. Skipped checks carry reasons and are never
+counted as passed.
 
-| Capture | Analyse | Resolve |
+## Capabilities — what actually works in v1.1.0
+
+| Capture | Analyse | Report |
 |---|---|---|
-| Console, network and resource failures | 100,000-entry log ring buffer | Human-approved fix packs |
-| Live browser attach (CDP), DOM state | Drain log clustering | Read-only tools auto-allowed; writes gated |
-| Process / PID monitoring, log tailing | EWMA anomaly & regression detection | Reproduction: cURL, Playwright spec, HAR |
-| API probe, OTLP receiver | Multi-language stack parser + source maps | Recheck proof before "resolved" |
-| Screenshots and evidence timeline | Root-cause ranking, git blame | PDF, HTML, Markdown, `.debugpack` export |
+| Console & network failures (headless browser session) | Fingerprint grouping of session errors | Markdown / HTML / JSON export |
+| Screenshots, stack-trace parsing (user vs runtime frames) | Heuristic root-cause links, fix suggestions | Secret redaction in log reads, command output, BYOK preview |
+| Run a command (30s, output captured) or one-shot PID snapshot | Slowest-things waterfall, timing signals | Local session history (SQLite) |
+| Read last 500 lines of a log file (redacted) | Coverage counts (checked/passed/failed/skipped) | BYOK key store (OS keychain) + redacted payload preview |
+| Local OTLP listener `:4318`, MCP server `:4319/mcp` (loopback) | — | — |
 
-**Coverage honesty** — checked, passed, failed, skipped and inconclusive are
-reported separately. Skipped checks carry reasons and are never counted as
-passed. **Delivery is opt-in** — Slack, Teams, Linear and GitHub Issues, from
-Rust only, after redaction.
+### Preview — coming in v1.2 (not wired in v1.1)
+
+Live Browser Attach (CDP rolling capture) · BYOK sending to
+Claude/Gemini/OpenAI/OpenRouter/Ollama · Slack/Teams/Linear/GitHub
+delivery · PDF and `.debugpack` export · source-map symbolication of
+minified frames · EWMA regression and Drain clustering on live/tailed
+logs · live PID CPU/memory monitoring · bundled `anexo-cli` ·
+OTLP lines and MCP findings shown/populated in the app.
+Library code for several of these already exists in the repo; v1.2
+will wire it into the shipped app.
 
 ## Modes
 
-| Mode | Target | What it does |
+| Mode | Target | What it does in v1.1 |
 |---|---|---|
-| **Web** | A URL | Headless Playwright/CDP audit: console, network, stack traces, evidence |
-| **Live Attach** | Your running browser | Inspect the session you already have open, with its auth state |
-| **Software** | A process or command | PID monitoring, output capture, timeout and process-tree cleanup |
-| **Logs / OTLP** | A log file or service | Tail and cluster logs; receive traces and logs on `:4318` |
-
-Three domains, one core: **websites**, **web applications**, and **software**
-— desktop apps, CLIs, backend APIs, microservices and daemons.
+| **Web** | A URL | Headless browser session: console, network, stack traces, evidence |
+| **Live Attach (Preview)** | Your running browser | Not wired yet — coming in v1.2; use a Web session today |
+| **Software / PID** | A command or PID | Run a command with captured, redacted output (30s), or a one-shot PID snapshot |
+| **Logs / OTLP** | A log file or service | Read the last 500 log lines; local OTLP/MCP listeners on loopback |
 
 ## Quick start
 
 1. Download your platform package from [Releases](https://github.com/infy-z/anexo-debug-agent/releases).
-2. Open Anexo and pick a target — URL, live browser, process, or log file.
-3. Run. Capture streams live; logs cluster as they arrive.
-4. Open a finding for exact location, evidence, cause and the fix pack.
-5. Apply the fix with your approval, then recheck. Anexo proves it or shows
-   what regressed.
-6. Export a report, or deliver it to your team tool of choice.
+2. Open Anexo and pick a target — URL, command/PID, or log file.
+   (Live Attach is Preview in v1.1.)
+3. Run. Findings, evidence and heuristic root-cause links land in
+   Diagnostics; session events and clusters in Telemetry.
+4. Open a finding for location, evidence, likely cause and fix steps.
+5. Export a Markdown/HTML/JSON report from Report Studio and share the
+   file. Team delivery arrives in v1.2.
 
 ### Local endpoints
 
-Both bind strictly to `127.0.0.1` — nothing is reachable from your network.
+Both bind strictly to `127.0.0.1` — nothing is reachable from your
+network. They start with a Logs/Software session.
 
 ```text
-OTLP receiver   http://127.0.0.1:4318        point your app's exporter here
-MCP server      http://127.0.0.1:4319/mcp    for coding agents
-MCP (stdio)     anexo-cli                    headless CLI + MCP bridge
+OTLP receiver   http://127.0.0.1:4318        accepts OTLP JSON (lines not shown in Telemetry yet)
+MCP server      http://127.0.0.1:4319/mcp    query_logs / get_findings (findings not populated yet)
 ```
 
 ```bash
 OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 ./your-service
-anexo-cli --healthcheck
 ```
+
+`anexo-cli` (headless CLI + MCP stdio bridge) exists in
+`tauri-app/crates/anexo-cli` but is **not in the installer yet** —
+build it from source, or wait for the bundled CLI in v1.2.
+
+## Known limits (v1.1.0)
+
+- **Unsigned builds.** SmartScreen/Gatekeeper may warn once — see the
+  [install guide](docs/INSTALL.md). Signing is planned for v1.2.
+- **Your browser is required for web capture.** Anexo uses your
+  installed Chrome/Edge/Brave/Arc/Chromium and never downloads one;
+  the app checks this at startup and tells you if none is found.
+- **Preview features do not work yet** (list above). In particular:
+  no live attach, nothing is sent to any AI model or team tool, no
+  PDF/`.debugpack`, minified stack frames are not source-mapped,
+  EWMA/Drain do not run on live logs, PID is a snapshot not a monitor,
+  and OTLP/MCP buffers are not surfaced in the UI.
+- **Web capture is a homepage-plus-same-domain-pages session**, not
+  authenticated journeys, session replay, or production monitoring.
+  Anexo complements Sentry/PostHog-style tools; it does not replace
+  always-on production alerting.
+- Large download (Tauri shell + bundled Python sidecar); no
+  auto-updater yet — new versions are new release downloads, and old
+  releases stay available.
 
 ## Architecture
 
@@ -90,6 +137,8 @@ anexo-cli --healthcheck
 - **Python sidecar** owns browser capture only, streaming NDJSON over stdout.
 - **React** renders; it never calls external APIs directly.
 - Local-first storage on your machine; deterministic heuristics with no key.
+- Debugging-only scope: SEO/GEO/font marketing-audit checks are not
+  part of Anexo (removed at the source in v1.1).
 
 ## Download
 
@@ -123,21 +172,14 @@ cargo test --workspace --manifest-path tauri-app/src-tauri/Cargo.toml
 python3 -m pytest tests -q             # sidecar / core logic
 ```
 
-Current verified state: **Rust 51/51 · frontend 6/6 · Python 89 passed**
-(3 skipped), typecheck and production build clean.
-
-## What's new in v1.0.0
+## What's new in v1.0.0 (previous release)
 
 Anexo is the v1.0 identity of the product previously shipped as DebugAgent
 (v0.9) and AI QA Agent (≤ v0.8) — upgraded in place, with existing projects
-and history preserved. New in v1.0: three-domain scope, Obsidian workspace
-(Boot, Launchpad, Diagnostics, Telemetry, Report Studio, Capabilities,
-About), local OTLP and MCP endpoints, PID and log modes, BYOK with redacted
-payload preview, `.debugpack` reports, and a single-AppImage Linux package
-replacing the oversized v0.9 tarball. Marketing-audit positioning
-(SEO/GEO/font scoring) is not part of Anexo.
-
-Full notes: [docs/RELEASE-v1.0.0.md](docs/RELEASE-v1.0.0.md)
+and history preserved. v1.0 introduced the three-domain scope, the Obsidian
+workspace, local OTLP/MCP listeners and the single-AppImage Linux package.
+Some v1.0 capability claims were ahead of the wiring; v1.1.0 corrects them
+(see above). Full v1.0 notes: [docs/RELEASE-v1.0.0.md](docs/RELEASE-v1.0.0.md)
 
 ## Creator
 

@@ -2,10 +2,16 @@
 from collections import Counter
 
 from .contracts import fingerprint
+from .rules import filter_legacy_issues
 
 
 def annotate(issues):
-    """Add fingerprint + grouped occurrence info in place; return issues."""
+    """Add fingerprint + grouped occurrence info in place; return issues.
+
+    Out-of-scope legacy findings are removed from the list in place so
+    they can never be scored, persisted, or exported downstream.
+    """
+    issues[:] = filter_legacy_issues(issues)
     for i in issues:
         i["fingerprint"] = fingerprint(i)
     counts = Counter(i["fingerprint"] for i in issues)
@@ -19,7 +25,8 @@ def annotate(issues):
 
 
 def lifecycle_summary(issues):
-    counts = Counter(i.get("status", "candidate") for i in issues)
+    counts = Counter(i.get("status", "candidate")
+                     for i in filter_legacy_issues(issues))
     return {k: counts.get(k, 0) for k in
             ("candidate", "confirmed", "intermittent", "resolved",
              "accepted", "inconclusive")}
@@ -31,8 +38,8 @@ def compare_issue_sets(previous, current, comparable_pages=None):
     Resolved only if previous page is comparable in current run.
     """
     comparable = set(comparable_pages or [])
-    prev = {fingerprint(i): i for i in previous}
-    curr = {fingerprint(i): i for i in current}
+    prev = {fingerprint(i): i for i in filter_legacy_issues(previous)}
+    curr = {fingerprint(i): i for i in filter_legacy_issues(current)}
     out = {"new": [], "still_present": [], "resolved": [],
            "inconclusive": []}
     for fp in curr:

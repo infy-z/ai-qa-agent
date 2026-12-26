@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "anexo-cli"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anexo-core",
 ]
 
 [[package]]
 name = "anexo-core"
-version = "1.0.0"
+version = "1.1.0"

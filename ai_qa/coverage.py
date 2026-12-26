@@ -1,8 +1,8 @@
-"""Coverage & scoring honesty (blueprint §20): checked/passed/failed/
+"""Coverage & scoring (blueprint §20): checked/passed/failed/
 skipped/inconclusive per category. Unsupported checks are listed as
 skipped with a reason and excluded from denominators — never passed.
 """
-from .rules import rules_by_category
+from .rules import filter_legacy_issues, rules_by_category
 
 CATEGORIES = ("Bugs", "Performance", "Mobile", "Accessibility",
               "Security")
@@ -39,7 +39,7 @@ def skipped_checks(browser_extras=None, platform=""):
 
 def build_coverage(issues, pages=None, browser_extras=None,
                    platform="", links_checked=0, links_total=0):
-    issues = [i for i in issues
+    issues = [i for i in filter_legacy_issues(issues)
               if i.get("category") in CATEGORIES]
     by_cat_rules = rules_by_category()
     failed_rules = {}

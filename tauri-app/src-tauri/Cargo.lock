@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "ai-qa-agent"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "ai-qa-telemetry",
  "keyring",
@@ -29,7 +29,7 @@ dependencies = [
 
 [[package]]
 name = "ai-qa-agent-tauri"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "ai-qa-agent",
  "ai-qa-core",
@@ -44,7 +44,7 @@ dependencies = [
 
 [[package]]
 name = "ai-qa-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "ai-qa-agent",
  "ai-qa-telemetry",
@@ -54,7 +54,7 @@ dependencies = [
 
 [[package]]
 name = "ai-qa-symbolicator"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -62,7 +62,7 @@ dependencies = [
 
 [[package]]
 name = "ai-qa-telemetry"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "regex",
  "serde",
@@ -86,7 +86,7 @@ dependencies = [
 
 [[package]]
 name = "anexo-core"
-version = "1.0.0"
+version = "1.1.0"
 
 [[package]]
 name = "anyhow"

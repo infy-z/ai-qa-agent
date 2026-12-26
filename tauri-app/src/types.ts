@@ -1,12 +1,12 @@
-export const PRODUCT = { name: "Anexo - Debug Agent", shortName: "Anexo", tagline: "Local-first AI debugging for websites, web applications and software", version: "1.0.0", creator: "Md Zahid", studio: "Fyntirix" } as const;
+export const PRODUCT = { name: "Anexo - Debug Agent", shortName: "Anexo", tagline: "Local-first AI debugging for websites, web applications and software", version: "1.1.0", creator: "Md Zahid", studio: "Fyntirix" } as const;
 /** Obsidian 8-screen flow (DESIGN_SYSTEM.md): Boot, then seven working screens. */
 export const SCREENS = ["Launchpad", "Diagnostics", "Telemetry", "Reports", "Capabilities", "About"] as const;
 export type Screen = (typeof SCREENS)[number];
 export const MODES = [
   { id: "web", label: "Web URL", hint: "Website / web app session" },
-  { id: "attach", label: "Live Browser Attach", hint: "CDP rolling capture" },
-  { id: "software", label: "Software / PID", hint: "Launch a command or attach to a process" },
-  { id: "logs", label: "Logs / OTLP", hint: "Tail log files or listen on 127.0.0.1:4318" },
+  { id: "attach", label: "Live Browser Attach (Preview)", hint: "Coming in v1.2 — not wired in the app yet" },
+  { id: "software", label: "Software / PID", hint: "Run a command (30s capture) or one-shot PID snapshot" },
+  { id: "logs", label: "Logs / OTLP", hint: "Read last 500 log lines, or listen on 127.0.0.1:4318" },
 ] as const;
 export type ModeId = (typeof MODES)[number]["id"];
 export interface Issue { severity: string; category: string; message: string;

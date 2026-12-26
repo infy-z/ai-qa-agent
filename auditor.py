@@ -3,21 +3,23 @@
 AI QA Agent - v0.8 (PySide6 Qt Workspace: projects, lifecycle, coverage)
 Audits a website and generates a client-ready QA report.
 
-Checks:
-- Page loads, status code, TTFB/load time, title, meta description
+Checks (debugging only — SEO/GEO/font marketing audits are out of
+scope and are never generated, scored, persisted, or exported):
+- Page loads, status code, TTFB/load time, missing title
 - Broken internal/external links (sampled); bot-protected / auth 403s are
   reported as info, not as broken links
 - Broken anchors, mixed content, duplicate IDs, missing lang/charset
-- Images: alt text, broken sources, oversized files, poor filenames
+- Images: alt text, broken sources, oversized files
 - Forms: missing labels, password fields over http, submit buttons
 - Buttons/links with no accessible text; heading structure + order
-- Fonts: services, font-display / FOIT risk, families/weights, formats,
-  large font files, preload
 - Performance: page weight, request count, render-blocking CSS/JS,
   gzip/br compression, cache headers, large DOM, unminified assets
-- Mobile, deep asset debugging (JS/CSS/JSON), SEO / GEO / AEO,
-  security headers
+- Mobile, deep asset debugging (JS/CSS/images), security headers
 - Console errors + screenshot (when Playwright browser is available)
+
+Redaction policy for persisted/exported reports: secrets are ALWAYS
+redacted (no toggle disables that); email/phone PII is redacted by
+default and only kept when the caller passes redact_pii=False.
 
 The engine is importable: ``run_audit(url, ...)`` returns a structured
 result dict and is used by both the CLI below and desktop_app.py.
@@ -43,11 +45,13 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urljoin, urlparse
 
 try:  # modular blueprint package; engine stays stdlib-only
-    from ai_qa import (MANUAL_REVIEW_TASKS, SCHEMA_VERSION, Store,
-                       accessibility_checks, annotate, build_coverage,
-                       classify, default_store_path, detect_platform,
-                       lifecycle_summary, platform_checks,
-                       resolve_preset, scope_preview)
+    from ai_qa import (FORBIDDEN_CATEGORIES, MANUAL_REVIEW_TASKS,
+                       SCHEMA_VERSION, Store, accessibility_checks,
+                       annotate, build_coverage, classify,
+                       default_store_path, detect_platform,
+                       filter_legacy_issues, is_legacy_issue,
+                       lifecycle_summary, platform_checks, redact_text,
+                       redact_value, resolve_preset, scope_preview)
     from ai_qa import reports as _qa_reports
 except Exception:  # pragma: no cover - single-file fallback
     MANUAL_REVIEW_TASKS, SCHEMA_VERSION = [], "2.0"
@@ -56,10 +60,10 @@ except Exception:  # pragma: no cover - single-file fallback
 VERSION = "0.9.0"
 
 # Public contact shown in the app + every report (approved by Md
-# 2026-12-22) so customers can ask him to fix the bugs / SEO found.
+# 2026-12-22) so customers can ask him to fix the bugs found.
 CONTACT = {
     "name": "Md Zahid",
-    "role": "AI QA & Technical SEO",
+    "role": "AI QA & Debugging",
     "email": "zahidmd248@gmail.com",
     "mobile": "+91 9315102817",
     "mobile_e164": "+919315102817",
@@ -72,15 +76,14 @@ CONTACT = {
 UA = {"User-Agent": f"AI-QA-Agent/{VERSION} (+website audit)",
       "Accept-Encoding": "gzip"}
 
-# Canonical issue groups (GUI + reports group by these).
-CATEGORIES = ("Bugs", "Bugs", "GEO/AEO", "Accessibility", "Performance",
-              "Mobile", "Accessibility", "Security")
+# Canonical issue groups (GUI + reports group by these). Debugging
+# scope only: no SEO/GEO/font categories exist any more.
+CATEGORIES = ("Bugs", "Performance", "Mobile", "Accessibility",
+              "Security")
 SEVERITY_WEIGHTS = {"critical": 20, "major": 5, "minor": 1, "info": 0}
 # Per-category caps keep one noisy area from tanking the whole score.
-# (Recalibrated in v0.4: many more checks, so minors weigh less.)
-CATEGORY_CAPS = {"Bugs": 25, "Bugs": 12, "GEO/AEO": 8, "Accessibility": 6,
-                 "Performance": 12, "Mobile": 10, "Accessibility": 10,
-                 "Security": 12}
+CATEGORY_CAPS = {"Bugs": 25, "Performance": 12, "Mobile": 10,
+                 "Accessibility": 6, "Security": 12}
 TITLE_MAX_CHARS = 200
 
 
@@ -159,7 +162,6 @@ class PageParser(HTMLParser):
         self._in_title = False
         self._title_done = False
         self._in_head = False
-        self.meta_description = ""
         self.links = []          # (href, text)
         self.images = []         # dict src/alt/width/height/loading
         self.forms = []          # dict action/method/inputs
@@ -180,30 +182,20 @@ class PageParser(HTMLParser):
         self.scripts = []              # external JS srcs
         self.script_records = []       # {src, in_head, async, defer, type}
         self.inline_scripts = []
-        self.jsonld_blocks = []
         self._script_type = None
         self._script_buf = None
-        self.canonical = ""
-        self.og = {}
-        self.twitter_card = ""
-        self.robots_meta = ""
         self.html_lang = ""
         self.charset = ""
-        self.favicon = False
-        self.hreflang = 0
         self.ids = []                  # every id="" in document order
         self.element_count = 0
         self.resource_urls = []        # (tag, url) subresources
         self.preloads = []             # {href, as}
-        self.font_links = []           # stylesheet hrefs that load fonts
         self.iframes = 0
         # v0.6 deep-detail records: exact element + raw tag snippet.
         self.link_records = []         # {href, text, rel, snippet}
         self.id_records = []           # {id, tag, snippet}
         self.inline_style_records = []  # {tag, id, class, style, snippet}
         self.meta_records = []         # {name/property, content, snippet}
-        self.hreflang_links = []       # {hreflang, href, snippet}
-        self.canonical_snippet = ""
         self.html_snippet = ""
         self.viewport_snippet = ""
         self.title_snippet = ""
@@ -262,39 +254,20 @@ class PageParser(HTMLParser):
             elif a.get("http-equiv", "").lower() == "content-type" \
                     and "charset=" in a.get("content", "").lower():
                 self.charset = a["content"].lower().split("charset=")[-1].strip()
-            elif name == "description":
-                self.meta_description = a.get("content", "")
             elif name == "viewport":
                 self.viewport = a.get("content", "")
-            elif a.get("property", "").lower().startswith("og:"):
-                self.og[a["property"].lower()] = a.get("content", "")
-            elif name == "twitter:card":
-                self.twitter_card = a.get("content", "")
-            elif name == "robots":
-                self.robots_meta = a.get("content", "")
         elif tag == "link" and a.get("href"):
             rel = a.get("rel", "").lower()
-            self._record_resource("link", a["href"])
             if "stylesheet" in rel:
+                self._record_resource("link", a["href"])
                 self.stylesheets.append(a["href"])
                 self.stylesheet_records.append(
                     {"href": a["href"], "in_head": self._in_head,
                      "snippet": _snippet(raw_tag)})
-                if is_font_service_url(a["href"]):
-                    self.font_links.append(a["href"])
             elif "preload" in rel:
+                self._record_resource("link", a["href"])
                 self.preloads.append({"href": a["href"],
                                       "as": (a.get("as") or "").lower()})
-            elif "canonical" in rel:
-                self.canonical = a["href"]
-                self.canonical_snippet = _snippet(raw_tag)
-            elif "icon" in rel:
-                self.favicon = True
-            if a.get("hreflang"):
-                self.hreflang += 1
-                self.hreflang_links.append(
-                    {"hreflang": a["hreflang"], "href": a["href"],
-                     "snippet": _snippet(raw_tag)})
         elif tag == "style":
             self._in_style = True
         elif tag == "html":
@@ -382,9 +355,10 @@ class PageParser(HTMLParser):
         elif tag == "style":
             self._in_style = False
         elif tag == "script" and self._script_buf is not None:
-            if "ld+json" in (self._script_type or ""):
-                self.jsonld_blocks.append(self._script_buf)
-            elif self._script_buf.strip():
+            # Structured-data blocks are out of scope: discard, never
+            # store or syntax-check them as JavaScript.
+            if "ld+json" not in (self._script_type or "") \
+                    and self._script_buf.strip():
                 self.inline_scripts.append(self._script_buf)
             self._script_buf = None
             self._script_type = None
@@ -546,7 +520,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 def probe_redirects(url, max_hops=5, timeout=8):
     """Follow redirects manually -> [{url, status, location}, ...].
 
-    Lets the audit report exact redirect chains (a technical-SEO cost)
+    Lets the audit report exact redirect chains (a latency cost)
     instead of only the final status. Never raises.
     """
     chain, current = [], url
@@ -581,16 +555,91 @@ def probe_redirects(url, max_hops=5, timeout=8):
     return chain
 
 
+def _resolve_browser_executable():
+    """System Chrome/Edge/Brave/Arc/Chromium for Playwright, or None.
+
+    Packaging never bundles/downloads Chromium
+    (PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1), so a bare chromium.launch()
+    would fail on a clean machine. The desktop app passes the exact
+    browser its dependency check verified via ANEXO_BROWSER; that path
+    is authoritative (a set-but-missing path is an error, never a
+    silent fallback). Without it (CLI use) discover the same
+    Chromium-family candidates the dependency check looks for.
+    Returns (path_or_None, error_or_None).
+    """
+    import os
+    import shutil
+    env_path = (os.environ.get("ANEXO_BROWSER") or "").strip()
+    if env_path:
+        if Path(env_path).is_file():
+            return env_path, None
+        return None, (f"ANEXO_BROWSER={env_path!r} does not exist. "
+                      "Install Google Chrome or Microsoft Edge, or "
+                      "point ANEXO_BROWSER at an installed "
+                      "Chrome/Edge/Brave/Arc/Chromium executable. "
+                      "Anexo never downloads a browser.")
+    candidates = [
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+        "/Applications/Arc.app/Contents/MacOS/Arc",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable",
+        "/usr/bin/chromium", "/usr/bin/chromium-browser",
+        "/usr/bin/microsoft-edge", "/usr/bin/brave-browser",
+    ]
+    for root in (os.environ.get("ProgramFiles"),
+                 os.environ.get("ProgramFiles(x86)"),
+                 os.environ.get("LOCALAPPDATA")):
+        if root:
+            candidates += [
+                str(Path(root) / r"Google\Chrome\Application\chrome.exe"),
+                str(Path(root) / r"Microsoft\Edge\Application\msedge.exe"),
+                str(Path(root) /
+                    r"BraveSoftware\Brave-Browser\Application\brave.exe"),
+            ]
+    for cand in candidates:
+        if Path(cand).is_file():
+            return cand, None
+    for name in ("google-chrome", "google-chrome-stable", "chromium",
+                 "chromium-browser", "microsoft-edge", "msedge",
+                 "brave-browser", "brave", "chrome"):
+        found = shutil.which(name)
+        if found:
+            return found, None
+    return None, ("No Chrome / Edge / Brave / Arc / Chromium browser "
+                  "found. Install Google Chrome (google.com/chrome) "
+                  "or Microsoft Edge, or set ANEXO_BROWSER=/path/to/"
+                  "browser, then run again — Anexo uses your installed "
+                  "browser and never downloads one.")
+
+
 def playwright_extras(url, out_dir):
-    """Console errors + screenshot. Returns dict or None if unavailable."""
+    """Console errors + screenshot via the verified system browser.
+
+    Returns dict (with browser_path actually launched) or None only
+    when Playwright itself is unavailable; a missing browser is an
+    clear browser_error, not a bare launch() hunting for a
+    Playwright-downloaded Chromium that packaging skipped.
+    """
+    import os
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
         return None
+    executable, error = _resolve_browser_executable()
+    if error:
+        return {"console_errors": [], "screenshot": None,
+                "browser_path": None, "browser_error": error}
     errors = []
+    launch_args = []
+    if os.environ.get("ANEXO_BROWSER_NO_SANDBOX") == "1":
+        # CI containers only; sandbox stays on for real user runs.
+        launch_args = ["--no-sandbox", "--disable-dev-shm-usage"]
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = p.chromium.launch(executable_path=executable,
+                                        headless=True, args=launch_args)
             page = browser.new_page(viewport={"width": 1366, "height": 900})
             page.on("console",
                     lambda m: errors.append(m.text) if m.type == "error" else None)
@@ -599,177 +648,12 @@ def playwright_extras(url, out_dir):
             shot = Path(out_dir) / "screenshot.png"
             page.screenshot(path=str(shot), full_page=True)
             browser.close()
-        return {"console_errors": errors[:20], "screenshot": str(shot)}
+        return {"console_errors": errors[:20], "screenshot": str(shot),
+                "browser_path": executable}
     except Exception as e:
         return {"console_errors": [], "screenshot": None,
+                "browser_path": executable,
                 "browser_error": str(e)[:200]}
-
-
-# ------------------------------------------------------------------ fonts
-_FONT_SERVICE_HOSTS = {
-    "fonts.googleapis.com": "Google Fonts",
-    "fonts.gstatic.com": "Google Fonts",
-    "use.typekit.net": "Adobe Fonts (Typekit)",
-    "p.typekit.net": "Adobe Fonts (Typekit)",
-    "fonts.bunny.net": "Bunny Fonts",
-    "use.fontawesome.com": "Font Awesome",
-    "kit.fontawesome.com": "Font Awesome",
-    "cdn.jsdelivr.net": None,  # only if path mentions fonts, handled below
-}
-
-
-def is_font_service_url(url):
-    host = urlparse(url or "").netloc.lower()
-    if host in _FONT_SERVICE_HOSTS and _FONT_SERVICE_HOSTS[host]:
-        return True
-    path = (url or "").lower()
-    return bool(re.search(r"(font-?awesome|google-?fonts|typekit)", path)) \
-        and ("css" in path or "font" in path)
-
-
-def font_service_name(url):
-    host = urlparse(url or "").netloc.lower()
-    if _FONT_SERVICE_HOSTS.get(host):
-        return _FONT_SERVICE_HOSTS[host]
-    if "fontawesome" in (url or "").lower():
-        return "Font Awesome"
-    return None
-
-
-def parse_google_fonts_url(url):
-    """-> {families: [...], weights: int, display: str|None}"""
-    qs = parse_qs(urlparse(url).query)
-    families, weights = [], 0
-    for raw in qs.get("family", []):
-        for part in raw.split("|"):  # old API: family=A|B:400,700
-            name = part.split(":")[0].replace("+", " ").strip()
-            if name:
-                families.append(name)
-            spec = part.split(":", 1)[1] if ":" in part else ""
-            if "@" in spec:  # css2: wght@400;700 or ital,wght@0,400;1,700
-                weights += len([s for s in spec.split("@", 1)[1].split(";")
-                                if s.strip()])
-            elif spec:
-                weights += len([s for s in spec.split(",") if s.strip()])
-            else:
-                weights += 1
-    display = (qs.get("display") or [None])[0]
-    return {"families": families, "weights": weights, "display": display}
-
-
-_FONT_FACE_RE = re.compile(r"@font-face\s*\{(.*?)\}", re.I | re.S)
-
-
-def parse_font_faces(css_text):
-    faces = []
-    for block in _FONT_FACE_RE.findall(css_text or ""):
-        fam = re.search(r"font-family\s*:\s*['\"]?([^;'\"]+)", block, re.I)
-        disp = re.search(r"font-display\s*:\s*([a-z-]+)", block, re.I)
-        srcs = re.findall(r"url\(\s*['\"]?([^'\")]+)", block, re.I)
-        faces.append({"family": fam.group(1).strip() if fam else "",
-                      "display": disp.group(1).lower() if disp else None,
-                      "srcs": srcs})
-    return faces
-
-
-def normalize_font_family(name):
-    """'Flux-BoldItalic' / 'SourceSansProRegular' -> base family, so legacy
-    per-weight family names are not counted as separate families."""
-    base = re.sub(r"[^a-z0-9]", "", (name or "").lower())
-    changed = True
-    while changed:
-        changed = False
-        for suffix in ("regular", "bolditalic", "italic", "bold", "light",
-                       "medium", "semibold", "extrabold", "black", "thin",
-                       "book", "oblique", "roman"):
-            if base.endswith(suffix) and len(base) > len(suffix) + 2:
-                base = base[:-len(suffix)]
-                changed = True
-    return base
-
-
-def font_checks(parser, css_text="", final_url="", font_assets=None):
-    """Pure/offline-testable font checks. font_assets: [{url,size}]."""
-    issues = []
-    services = sorted({font_service_name(u) for u in parser.font_links
-                       if font_service_name(u)})
-    families, weights = [], 0
-    for link in parser.font_links:
-        if "fonts.googleapis.com" in link or "fonts.bunny.net" in link:
-            parsed = parse_google_fonts_url(link)
-            families += parsed["families"]
-            weights += parsed["weights"]
-            if parsed["display"] is None:
-                issues.append(("minor", "Accessibility",
-                               "Google Fonts loaded without display=swap - "
-                               "text may stay invisible while fonts load (FOIT)"))
-            elif parsed["display"] == "block":
-                issues.append(("minor", "Accessibility",
-                               "Google Fonts display=block hides text while "
-                               "loading (FOIT); prefer display=swap"))
-    faces = parse_font_faces(css_text)
-    all_families = {normalize_font_family(f) for f in families if f} | \
-        {normalize_font_family(f["family"]) for f in faces if f["family"]}
-    all_families.discard("")
-    if len(all_families) > 5:
-        issues.append(("major", "Accessibility",
-                       f"{len(all_families)} font families loaded "
-                       f"({', '.join(sorted(all_families)[:6])}) - each adds "
-                       "download + layout shift; 1-2 is typical"))
-    elif len(all_families) > 3:
-        issues.append(("minor", "Accessibility",
-                       f"{len(all_families)} font families loaded - consider "
-                       "trimming to 1-2 families"))
-    if weights > 8:
-        issues.append(("minor", "Accessibility",
-                       f"{weights} font weights/styles requested - every "
-                       "weight is a separate file download"))
-    # @font-face quality
-    if faces:
-        no_display = [f for f in faces if not f["display"]]
-        blocking = [f for f in faces if f["display"] == "block"]
-        if blocking:
-            issues.append(("minor", "Accessibility",
-                           f"{len(blocking)} @font-face rule(s) use "
-                           "font-display: block (invisible text / FOIT risk)"))
-        elif no_display and not parser.font_links:
-            issues.append(("minor", "Accessibility",
-                           f"{len(no_display)}/{len(faces)} @font-face rule(s) "
-                           "have no font-display - add font-display: swap to "
-                           "avoid invisible text (FOIT)"))
-        # Legacy formats are fine as fallbacks; flag only when no modern
-        # woff2/woff source exists at all.
-        all_srcs = [src for f in faces for src in f["srcs"]]
-        has_modern = any(re.search(r"\.woff2?(?:\?|#|$)", s, re.I)
-                         for s in all_srcs)
-        old_formats = sorted({m.group(1).lower() for src in all_srcs
-                              for m in [re.search(r"\.(ttf|otf|eot)(?:\?|#|$)",
-                                                  src, re.I)] if m})
-        if old_formats and not has_modern:
-            issues.append(("minor", "Accessibility",
-                           f"Webfonts served as {', '.join(old_formats)} - "
-                           "woff2 is ~30% smaller and supported everywhere"))
-    # Large font files (sampled sizes)
-    for asset in (font_assets or []):
-        size = asset.get("size") or 0
-        if size > 400_000:
-            issues.append(("major", "Accessibility",
-                           f"Large font file {size // 1024} KB: {asset['url'][:110]}"))
-        elif size > 200_000:
-            issues.append(("minor", "Accessibility",
-                           f"Font file {size // 1024} KB (consider subsetting): "
-                           f"{asset['url'][:110]}"))
-    uses_webfonts = bool(parser.font_links or faces)
-    font_preloads = [p for p in parser.preloads if p["as"] == "font"]
-    if uses_webfonts and not font_preloads:
-        issues.append(("minor", "Accessibility",
-                       "Webfonts used but none preloaded "
-                       "(<link rel=\"preload\" as=\"font\" crossorigin>) - "
-                       "first text paint waits on the font CSS"))
-    info = {"services": services, "families": sorted(all_families),
-            "weights_requested": weights, "font_faces": len(faces),
-            "font_preloads": len(font_preloads)}
-    return issues, info
 
 
 # ------------------------------------------------------------- performance
@@ -779,6 +663,8 @@ def performance_checks(parser, final_url="", html_size=0, headers=None,
     """Pure/offline-testable performance checks.
 
     asset_samples: [{kind, url, status, size, headers}] (size may be None).
+    ``font_file_count`` is accepted for backward compatibility and
+    ignored: font auditing is out of scope and must not affect score.
     """
     issues = []
     headers = {k.lower(): v for k, v in (headers or {}).items()}
@@ -787,7 +673,7 @@ def performance_checks(parser, final_url="", html_size=0, headers=None,
     page_weight = (html_size or 0) + sampled_bytes
     request_estimate = (len(parser.scripts) + len(parser.stylesheets)
                         + len([i for i in parser.images if i["src"]])
-                        + parser.iframes + font_file_count + 1)
+                        + parser.iframes + 1)
     if page_weight > 3_000_000:
         issues.append(("major", "Performance",
                        f"Sampled page weight ~{page_weight / 1e6:.1f} MB "
@@ -799,7 +685,7 @@ def performance_checks(parser, final_url="", html_size=0, headers=None,
     if request_estimate > 100:
         issues.append(("major", "Performance",
                        f"~{request_estimate} requests estimated for the "
-                       "homepage (JS/CSS/images/iframes/fonts)"))
+                       "homepage (JS/CSS/images/iframes)"))
     elif request_estimate > 60:
         issues.append(("minor", "Performance",
                        f"~{request_estimate} requests estimated for the homepage"))
@@ -938,7 +824,7 @@ def bug_checks(parser, final_url="", prefix=""):
     if not parser.html_lang:
         issues.append(("minor", "Accessibility",
                        f"{tag}Missing lang attribute on <html> - screen "
-                       "readers / search engines must guess the language"))
+                       "readers must guess the language"))
     if not parser.charset:
         issues.append(("minor", "Bugs",
                        f"{tag}Missing charset declaration "
@@ -946,141 +832,17 @@ def bug_checks(parser, final_url="", prefix=""):
     return issues
 
 
-# -------------------------------------------------------------------- SEO
-_GENERIC_IMG_RE = re.compile(
-    r"^(img|dsc|dscn|pxl|photo|image|picture|pic|screenshot|screen[-_ ]?shot|"
-    r"untitled|download|file|wp[-_ ]?\d+)[-_ ]?\d*$|^\d+$|^[a-f0-9]{16,}$",
-    re.I)
-
-
-def image_filename_issues(parser, prefix=""):
-    tag = f"{prefix} " if prefix else ""
-    bad = []
-    for img in parser.images:
-        src = img.get("src") or ""
-        if not src or src.startswith("data:"):
-            continue
-        name = unquote(urlparse(src).path.rsplit("/", 1)[-1])
-        stem = re.sub(r"\.[a-z0-9]+$", "", name, flags=re.I)
-        if stem and (_GENERIC_IMG_RE.match(stem) or len(stem) < 3):
-            bad.append(name)
-    if not bad:
-        return []
-    return [("minor", "Bugs",
-             f"{tag}{len(bad)} image(s) with generic filenames "
-             f"(e.g. {', '.join(bad[:3])}) - descriptive names help "
-             "image search")]
-
-
 def heading_order_issues(parser, prefix=""):
     tag = f"{prefix} " if prefix else ""
     issues, prev = [], 0
     for level, text in parser.headings:
         if prev and level > prev + 1:
-            issues.append(("minor", "Bugs",
+            issues.append(("minor", "Accessibility",
                            f"{tag}Heading order skips H{prev} -> H{level} "
-                           f"(\"{text[:50]}\") - screen readers/search "
-                           "engines expect sequential levels"))
+                           f"(\"{text[:50]}\") - screen readers expect "
+                           "sequential levels"))
         prev = level
     return issues[:5]
-
-
-def internal_link_count(parser, final_url):
-    domain = urlparse(final_url).netloc
-    count = 0
-    for href, _ in parser.links:
-        full = urljoin(final_url, href)
-        if urlparse(full).scheme in ("http", "https", "file") \
-                and urlparse(full).netloc == domain:
-            count += 1
-    return count
-
-
-def seo_checks(parser, final_url=""):
-    issues = []
-    if not parser.canonical:
-        issues.append(("minor", "Bugs", "Missing canonical URL tag"))
-    if not parser.favicon:
-        issues.append(("minor", "Bugs", "No favicon declared"))
-    if "noindex" in parser.robots_meta.lower():
-        issues.append(("critical", "Bugs",
-                       "Homepage has robots noindex - it will be removed "
-                       "from Google"))
-    title_len = len(parser.clean_title)
-    if title_len and not (30 <= title_len <= 65):
-        issues.append(("minor", "Bugs",
-                       f"Title length {title_len} chars (ideal 30-65)"))
-    desc_len = len(parser.meta_description)
-    if desc_len and not (70 <= desc_len <= 165):
-        issues.append(("minor", "Bugs",
-                       f"Meta description length {desc_len} chars "
-                       "(ideal 70-165)"))
-    for prop in ("og:title", "og:description", "og:image"):
-        if prop not in parser.og:
-            issues.append(("minor", "Bugs",
-                           f"Missing {prop} - shared links will look broken"))
-    if not parser.twitter_card:
-        issues.append(("minor", "Bugs", "Missing twitter:card meta"))
-    issues += heading_order_issues(parser)
-    issues += image_filename_issues(parser)
-    internal = internal_link_count(parser, final_url)
-    if internal < 3:
-        issues.append(("minor", "Bugs",
-                       f"Only {internal} internal link(s) on homepage - "
-                       "weak internal linking hurts crawling/discovery"))
-    return issues
-
-
-def cross_page_checks(pages):
-    """Duplicate title/meta + orphan hints across homepage + crawled pages.
-    pages: [{url, path, title, meta_description, internal_links, inbound}]"""
-    issues = []
-    for field, label in (("title", "title"), ("meta_description",
-                                               "meta description")):
-        groups = {}
-        for p in pages:
-            value = re.sub(r"\s+", " ", (p.get(field) or "")).strip().lower()
-            if value:
-                groups.setdefault(value, []).append(p.get("path") or p["url"])
-        for value, paths in groups.items():
-            if len(paths) > 1:
-                issues.append(("minor", "Bugs",
-                               f"Duplicate {label} on {len(paths)} pages "
-                               f"({', '.join(paths[:4])}): \"{value[:60]}\""))
-    # Trailing-slash duplicate hints: /page and /page/ both crawled.
-    slash = {}
-    for p in pages:
-        path = p.get("path") or "/"
-        if path != "/":
-            slash.setdefault(path.rstrip("/"), set()).add(path)
-    for base, variants in slash.items():
-        if len(variants) > 1:
-            issues.append(issue(
-                "minor", "Bugs",
-                f"Trailing-slash duplicate URLs both reachable: "
-                f"{' and '.join(sorted(variants))} - pick one form, "
-                "301-redirect the other, and canonicalise consistently",
-                page_url=base,
-                evidence={"variants": sorted(variants)}))
-    for p in pages:
-        if (p.get("depth") or 0) > 3:
-            issues.append(issue(
-                "info", "Bugs",
-                f"Deep page: {p.get('path')} is {p['depth']} clicks "
-                "from the homepage in the crawl graph (aim <= 3)",
-                page_url=p.get("url", ""),
-                evidence={"depth": p["depth"],
-                          "inbound": p.get("inbound")}))
-        if (p.get("path") or "/") != "/" and p.get("inbound") == 0:
-            issues.append(("info", "Bugs",
-                           f"Possible orphan page (no inbound internal links "
-                           f"found in crawl): {p.get('path') or p['url']}"))
-        if p.get("internal_links") is not None and p["internal_links"] < 2 \
-                and (p.get("path") or "/") != "/":
-            issues.append(("minor", "Bugs",
-                           f"{p.get('path')} has only "
-                           f"{p['internal_links']} internal link(s)"))
-    return issues
 
 
 # ----------------------------------------------------------------- mobile
@@ -1089,9 +851,8 @@ _CHROME_UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
 
 
 def fetch_css_sources(parser, final_url, limit=5):
-    """Sample external CSS as [(base_url, css_text)] so relative font
-    URLs resolve against the stylesheet, not the page. Modern UA so
-    Google Fonts returns woff2 sources."""
+    """Sample external CSS as [(base_url, css_text)] for mobile /
+    performance checks (media queries, unbalanced braces)."""
     sources = [(final_url, "\n".join(parser.style_blocks))]
     if urlparse(final_url).scheme not in ("http", "https"):
         return sources
@@ -1115,23 +876,6 @@ def fetch_css_sources(parser, final_url, limit=5):
 def fetch_css_text(parser, final_url, limit=5):
     return "\n".join(text for _, text in
                      fetch_css_sources(parser, final_url, limit))
-
-
-def best_font_src(face, base_url):
-    """The one src a modern browser would download for this @font-face
-    (woff2 > woff > ttf > otf > eot), resolved against the CSS file.
-    Probing every legacy fallback variant creates false 'broken' noise."""
-    rank = {"woff2": 0, "woff": 1, "ttf": 2, "otf": 3, "eot": 4}
-    candidates = []
-    for src in face["srcs"]:
-        if src.startswith("data:"):
-            continue
-        m = re.search(r"\.(woff2|woff|ttf|otf|eot)(?:\?|#|$)", src, re.I)
-        candidates.append((rank.get(m.group(1).lower(), 5) if m else 5, src))
-    if not candidates:
-        return None
-    candidates.sort(key=lambda c: c[0])
-    return urljoin(base_url, candidates[0][1]).split("#")[0]
 
 
 def mobile_checks(parser, final_url, issues, prefix="", css_text=None):
@@ -1166,7 +910,7 @@ def mobile_checks(parser, final_url, issues, prefix="", css_text=None):
                    if int(m.group(1)) < 12]
     if small_fonts:
         issues.append(("minor", "Mobile",
-                       f"{tag}{len(small_fonts)} element(s) with font-size "
+                       f"{tag}{len(small_fonts)} element(s) with text "
                        "under 12px"))
     if css_text is None:
         css_text = fetch_css_text(parser, final_url, limit=3)
@@ -1179,58 +923,29 @@ def mobile_checks(parser, final_url, issues, prefix="", css_text=None):
             "fixed_wide_elements": len(wide)}
 
 
-def parse_robots(text):
-    """robots.txt -> {user_agent_lower: [disallow paths]}. Group-aware:
-    a Disallow under 'User-agent: HTTrack' does not block Google."""
-    groups, agents = {}, []
-    for raw in (text or "").splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if not line or ":" not in line:
-            continue
-        key, value = [x.strip() for x in line.split(":", 1)]
-        key = key.lower()
-        if key == "user-agent":
-            if agents and groups.get(agents[-1]):
-                agents = []
-            agents.append(value.lower())
-            groups.setdefault(value.lower(), [])
-        elif key == "disallow" and value:
-            for agent in agents or ["*"]:
-                groups.setdefault(agent, []).append(value)
-    return groups
-
-
 # ------------------------------------------------------------ deep checks
 def deep_checks(parser, final_url, issues, homepage=None, css_text=None,
                 css_sources=None, progress=None):
-    """Asset debugging + SEO/GEO/AEO + Fonts + Performance + Security."""
+    """Asset debugging + Performance + Security headers.
+
+    Debugging scope only: no SEO/GEO/font checks are generated here,
+    and no legacy info keys (fonts/jsonld/robots/sitemap) are emitted.
+    """
     import os
     import subprocess
     import tempfile
     is_web = urlparse(final_url).scheme in ("http", "https")
-    origin = f"{urlparse(final_url).scheme}://{urlparse(final_url).netloc}"
     info = {"scripts": len(parser.scripts),
             "stylesheets": len(parser.stylesheets),
-            "inline_scripts": len(parser.inline_scripts),
-            "jsonld_types": []}
-    if css_sources is None:
-        css_sources = ([(final_url, css_text)] if css_text is not None
-                       else fetch_css_sources(parser, final_url))
-    if css_text is None:
-        css_text = "\n".join(text for _, text in css_sources)
+            "inline_scripts": len(parser.inline_scripts)}
+    homepage = homepage or {}
 
-    # --- Asset availability + size (JS/CSS/images/fonts sampled) ---
-    font_urls = []
-    for base_url, source_css in css_sources:
-        for face in parse_font_faces(source_css):
-            full = best_font_src(face, base_url)
-            if full and full not in font_urls:
-                font_urls.append(full)
+    # --- Asset availability + size (JS/CSS/images sampled) ---
     assets = ([("JS", urljoin(final_url, s)) for s in parser.scripts[:15]] +
-              [("CSS", urljoin(final_url, s)) for s in parser.stylesheets[:10]] +
+              [("CSS", urljoin(final_url, s))
+               for s in parser.stylesheets[:10]] +
               [("IMG", urljoin(final_url, i["src"]))
-               for i in parser.images[:10] if i["src"]] +
-              [("FONT", u) for u in font_urls[:8]])
+               for i in parser.images[:10] if i["src"]])
     samples = []
     if is_web:
         for kind, asset in assets:
@@ -1252,22 +967,16 @@ def deep_checks(parser, final_url, issues, homepage=None, css_text=None,
                                    f"{probe['status'] or 'timeout'}): "
                                    f"{asset[:120]}"))
     if progress:
-        progress("Checked assets (JS/CSS/images/fonts)", 0.55)
+        progress("Checked assets (JS/CSS/images)", 0.55)
 
-    # --- Fonts + Performance ---
-    font_assets = [s for s in samples if s["kind"] == "FONT"]
-    font_issues, font_info = font_checks(parser, css_text, final_url,
-                                         font_assets)
-    issues.extend(font_issues)
-    info["fonts"] = font_info
-    homepage = homepage or {}
+    # --- Performance ---
     perf_issues, perf_info = performance_checks(
         parser, final_url,
         html_size=homepage.get("html_size", 0),
         headers=homepage.get("headers"),
         load_ms=homepage.get("load_ms", 0),
         ttfb_ms=homepage.get("ttfb_ms"),
-        asset_samples=samples, font_file_count=len(font_urls))
+        asset_samples=samples)
     issues.extend(perf_issues)
     info["performance"] = perf_info
     info["assets_sampled"] = len(samples)
@@ -1299,158 +1008,12 @@ def deep_checks(parser, final_url, issues, homepage=None, css_text=None,
                            f"Style block #{i} has unbalanced braces "
                            f"({css.count('{')} open / {css.count('}')} close)"))
 
-    # --- JSON-LD structured data (SEO + GEO + AEO foundation) ---
-    schema_types = []
-    for i, block in enumerate(parser.jsonld_blocks, 1):
-        try:
-            data = json.loads(block)
-            items = data if isinstance(data, list) else [data]
-            for item in items:
-                if isinstance(item, dict):
-                    t = item.get("@type")
-                    if t:
-                        schema_types.extend(t if isinstance(t, list) else [t])
-                    for sub in item.get("@graph", []) or []:
-                        if isinstance(sub, dict) and sub.get("@type"):
-                            schema_types.append(sub["@type"])
-        except json.JSONDecodeError as e:
-            issues.append(("major", "GEO/AEO",
-                           f"JSON-LD block #{i} is invalid JSON ({e.msg} at "
-                           f"line {e.lineno}) - search/AI engines ignore it"))
-    info["jsonld_types"] = sorted(set(schema_types))
-    if not parser.jsonld_blocks:
-        issues.append(("major", "GEO/AEO",
-                       "No JSON-LD structured data - search engines and AI "
-                       "assistants cannot reliably understand the "
-                       "business/products"))
-    else:
-        if not any(t in schema_types for t in
-                   ("Organization", "LocalBusiness", "WebSite", "Store")):
-            issues.append(("minor", "GEO/AEO",
-                           "JSON-LD has no Organization/WebSite entity schema"))
-        if "FAQPage" not in schema_types:
-            issues.append(("minor", "GEO/AEO",
-                           "No FAQPage schema - missing answer-engine "
-                           "(Google AI Overview / ChatGPT) visibility"))
-        if "BreadcrumbList" not in schema_types:
-            issues.append(("minor", "Bugs", "No BreadcrumbList schema"))
-
-    # --- SEO basics (incl. heading order, image filenames, internal links)
-    issues.extend(seo_checks(parser, final_url))
-
-    # --- Technical SEO detail (canonical/robots/hreflang/anchors/schema)
-    issues.extend(technical_seo_checks(parser, final_url))
-
-    # --- GEO/AEO: AI-crawler readiness + security headers (web only) ---
+    # --- Security headers (web only) ---
     if is_web:
-        # robots.txt: fetch + parse directives (not just existence)
-        robots_url = origin + "/robots.txt"
-        try:
-            rb = fetch_full(robots_url, timeout=8)
-            rb_text = rb["body"].decode("utf-8", errors="ignore")
-        except Exception:
-            rb, rb_text = {"status": 0}, ""
-        info["robots.txt"] = rb["status"]
-        if rb["status"] >= 400 or rb["status"] == 0:
-            issues.append(issue(
-                "major", "GEO/AEO", f"Missing robots.txt at {robots_url}",
-                page_url=robots_url,
-                location=_loc(robots_url, "", "", robots_url),
-                evidence={"url": robots_url, "http_status": rb["status"]}))
-        else:
-            _groups = parse_robots(rb_text)
-            disallows = []
-            for _agent in ("*", "googlebot", "bingbot"):
-                disallows += _groups.get(_agent, [])
-            info["robots_groups"] = {k: v[:10] for k, v in
-                                     _groups.items()}
-            sitemap_lines = re.findall(r"(?im)^\s*Sitemap:\s*(\S+)",
-                                       rb_text)
-            info["robots_disallow"] = disallows[:20]
-            info["robots_sitemaps"] = sitemap_lines
-            blocking = [d for d in disallows
-                        if d in ("/", "/*") or
-                        re.match(r"/(wp-content|assets|static|css|js|img|"
-                                 r"images|media)(/|$|\*)", d)]
-            for d in blocking[:5]:
-                issues.append(issue(
-                    "major" if d in ("/", "/*") else "minor", "Bugs",
-                    f"robots.txt Disallow: {d} may block important "
-                    f"pages/assets from crawlers",
-                    page_url=robots_url,
-                    location=_loc(robots_url, "", "Disallow", d),
-                    code_snippet=f"Disallow: {d}",
-                    evidence={"directive": f"Disallow: {d}",
-                              "robots_url": robots_url,
-                              "all_disallows": disallows[:10]}))
-            if not sitemap_lines:
-                issues.append(issue(
-                    "minor", "Bugs",
-                    "robots.txt has no Sitemap: line pointing to the "
-                    "sitemap URL",
-                    page_url=robots_url,
-                    location=_loc(robots_url),
-                    code_snippet=_snippet(rb_text, 200),
-                    evidence={"robots_url": robots_url,
-                              "disallow_count": len(disallows)}))
-        # sitemap.xml: fetch + count URLs + sample their status
-        sitemap_url = origin + "/sitemap.xml"
-        try:
-            sm = fetch_full(sitemap_url, timeout=8)
-            sm_text = sm["body"].decode("utf-8", errors="ignore")
-        except Exception:
-            sm, sm_text = {"status": 0}, ""
-        info["sitemap.xml"] = sm["status"]
-        if sm["status"] >= 400 or sm["status"] == 0:
-            issues.append(issue(
-                "major", "GEO/AEO",
-                f"Missing sitemap.xml at {sitemap_url}",
-                page_url=sitemap_url,
-                location=_loc(sitemap_url, "", "", sitemap_url),
-                evidence={"url": sitemap_url,
-                          "http_status": sm["status"]}))
-        else:
-            locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", sm_text)
-            info["sitemap_url_count"] = len(locs)
-            if not locs:
-                issues.append(issue(
-                    "major", "Bugs",
-                    "sitemap.xml contains no <loc> URLs (empty or a "
-                    "sitemap index the auditor could not expand)",
-                    page_url=sitemap_url,
-                    location=_loc(sitemap_url),
-                    code_snippet=_snippet(sm_text, 200),
-                    evidence={"sitemap_url": sitemap_url,
-                              "url_count": 0}))
-            for sample in locs[:5]:
-                code = check_link(sample)
-                if code >= 400 or code == 0:
-                    sev = "info" if is_bot_or_auth_block(sample, code) \
-                        else "major"
-                    issues.append(issue(
-                        sev, "Bugs",
-                        f"Sitemap URL returns HTTP {code or 'timeout'}: "
-                        f"{sample[:120]}",
-                        page_url=sitemap_url,
-                        location=_loc(sitemap_url, "loc", "", sample),
-                        code_snippet=f"<loc>{sample}</loc>",
-                        evidence={"sitemap_url": sitemap_url,
-                                  "listed_url": sample,
-                                  "http_status": code,
-                                  "sitemap_url_count": len(locs)}))
-        code = check_link(origin + "/llms.txt")
-        info["llms.txt (AI crawler guide)"] = code
-        if code >= 400 or code == 0:
-            issues.append(issue(
-                "minor", "GEO/AEO",
-                f"Missing llms.txt (AI crawler guide) at "
-                f"{origin}/llms.txt",
-                page_url=origin + "/llms.txt",
-                evidence={"url": origin + "/llms.txt",
-                          "http_status": code}))
         headers = homepage.get("headers")
         if headers is None:
             headers = probe_url(final_url)["headers"]
+        headers = {k.lower(): v for k, v in (headers or {}).items()}
         _recommended = {
             "strict-transport-security":
                 "Strict-Transport-Security: max-age=31536000; "
@@ -1478,13 +1041,6 @@ def deep_checks(parser, final_url, issues, homepage=None, css_text=None,
             h for h in ("strict-transport-security",
                         "content-security-policy", "x-content-type-options",
                         "x-frame-options") if h in headers]
-    question_headings = [h for _, h in parser.headings
-                         if h.strip().endswith("?")]
-    info["question_headings"] = len(question_headings)
-    if not question_headings:
-        issues.append(("minor", "GEO/AEO",
-                       "No question-style headings - answer engines prefer "
-                       "Q&A formatted content"))
     return info
 
 
@@ -1493,12 +1049,11 @@ def deep_checks(parser, final_url, issues, homepage=None, css_text=None,
 # Every issue is enriched into a structured record: exact page, element,
 # code snippet, measured evidence, why it matters, exact fix steps.
 _WHY_FIX = [
-    ("broken link", "Visitors and search-engine crawlers hit a dead end; "
-     "link equity is wasted and trust drops.",
+    ("broken link", "Visitors hit a dead end and trust drops.",
      ["Open the page listed and find the link with the anchor text shown.",
       "Correct the href to the live URL, or remove the link if the "
       "target is gone.",
-      "If the target moved permanently, add a 301 redirect from the old "
+      "If the target moved permanently, add a redirect from the old "
       "URL to the new one."], "Low", "High"),
     ("broken", "A resource the page depends on fails to load, so part of "
      "the page is missing or unstyled for real users.",
@@ -1518,121 +1073,31 @@ _WHY_FIX = [
      "elements misbehave.",
      ["Rename each duplicate id to a unique value and update any "
       "href=\"#…\", label for=\"…\" or JS references."], "Medium", "Medium"),
-    ("host variants", "When www, non-www and http versions all serve "
-     "the site, Google treats them as duplicate sites and splits "
-     "ranking signals.",
-     ["Pick one canonical host (e.g. https://www.example.com).",
-      "301-redirect every other variant to it at server/CDN level.",
-      "Point canonical tags and sitemap URLs at the chosen host."],
-     "Medium", "High"),
-    ("canonical", "The canonical tag tells Google which URL is the "
-     "master copy; a missing/wrong canonical splits ranking signals "
-     "across duplicate URLs.",
-     ["Add <link rel=\"canonical\" href=\"<this page's clean URL>\"> in "
-      "<head> (self-referencing on indexable pages).",
-      "Make sure the canonical URL returns HTTP 200 and matches the "
-      "preferred www/https/trailing-slash form."], "Low", "High"),
-    ("noindex", "noindex instructs search engines to remove the page "
-     "from results — catastrophic if unintended on a public page.",
-     ["Remove noindex from the robots meta tag / X-Robots-Tag header "
-      "unless the page must stay private.",
-      "Request re-indexing in Google Search Console."], "Low", "Critical"),
-    ("nofollow", "nofollow on a page-level robots meta stops crawlers "
-     "following its links, weakening internal linking.",
-     ["Remove nofollow from the robots meta tag unless intentional."],
+    ("title", "Without a title the browser tab, history and screen "
+     "readers have no name for this page.",
+     ["Add a unique, descriptive <title> in <head>."],
      "Low", "Medium"),
-    ("title", "The title tag is the strongest on-page ranking signal "
-     "and the headline shown in Google results; missing, duplicate or "
-     "over-long titles cut clicks and rankings.",
-     ["Write a unique 30–60 character title per page: primary keyword "
-      "first, brand last.",
-      "In a CMS, edit the SEO title field for this page."],
-     "Low", "High"),
-    ("meta description", "The meta description is the ad copy under your "
-     "Google result; missing/duplicate/over-long text lowers click-through.",
-     ["Write a unique 120–160 character description with a benefit and "
-      "a call to action for this page."], "Low", "Medium"),
-    ("og:", "Open Graph tags control how the page looks when shared on "
-     "WhatsApp/Facebook/LinkedIn; missing tags mean broken previews.",
-     ["Add og:title, og:description and og:image (1200×630 px) meta "
-      "tags in <head>."], "Low", "Medium"),
-    ("twitter:card", "Without twitter:card, X/Twitter shares show a "
-     "plain link instead of a rich card.",
-     ["Add <meta name=\"twitter:card\" content=\"summary_large_image\">."],
-     "Low", "Low"),
-    ("heading", "Heading hierarchy is how search engines and screen "
-     "readers understand page structure; skipped levels confuse both.",
+    ("heading", "Heading hierarchy is how screen readers understand "
+     "page structure; skipped levels confuse navigation.",
      ["Use one H1, then H2 for sections and H3 inside them — never "
       "skip a level for styling; use CSS for size."], "Low", "Medium"),
-    ("h1", "The H1 states the page topic for users and search engines.",
+    ("h1", "The H1 states the page topic for users and assistive tech.",
      ["Add exactly one descriptive H1 near the top of the main "
       "content."], "Low", "Medium"),
-    ("alt", "Alt text describes images to screen readers and Google "
-     "Images; missing alt hurts accessibility and image search.",
+    ("alt", "Alt text describes images to screen readers; missing "
+     "alt hurts accessibility.",
      ["Add short descriptive alt=\"…\" to each content image; use "
       "alt=\"\" only for pure decoration."], "Low", "Medium"),
-    ("filename", "Descriptive image filenames are an image-search "
-     "ranking signal; IMG_1234.jpg says nothing.",
-     ["Rename files descriptively with hyphens, e.g. "
-      "red-running-shoes.jpg, and update the src."], "Medium", "Low"),
-    ("internal link", "Internal links distribute ranking power and help "
-     "crawlers discover pages; orphan/thinly-linked pages may never "
-     "rank.",
-     ["Link to this page from relevant menu/footer/body content with "
-      "descriptive anchor text.",
-      "Aim for every important page within 3 clicks of the homepage."],
-     "Medium", "High"),
-    ("orphan", "A page with no inbound internal links is hard for "
-     "crawlers to find and receives no internal ranking support.",
-     ["Add contextual internal links to this page from related pages."],
-     "Low", "Medium"),
-    ("anchor text", "Generic anchor text (\"click here\") wastes a "
-     "ranking signal and is meaningless to screen-reader users.",
+    ("anchor text", "Generic anchor text (\"click here\") is "
+     "meaningless to screen-reader users out of context.",
      ["Rewrite the link text to describe the destination, e.g. "
       "\"see our pricing plans\"."], "Low", "Medium"),
-    ("redirect", "Each redirect hop adds latency and dilutes ranking "
-     "signals; chains/loops can drop pages from the index.",
-     ["Update internal links/canonicals to point directly at the final "
-      "URL.",
-      "Collapse server rules so old URL → final URL in one 301 hop."],
+    ("redirect", "Each redirect hop adds latency; chains and loops "
+     "can break navigation outright.",
+     ["Update internal links to point directly at the final URL.",
+      "Collapse server rules so old URL reaches the final URL in one "
+      "redirect hop."],
      "Medium", "High"),
-    ("url", "Clean, readable URLs rank and get clicked more; long, "
-     "parameter-heavy or uppercase URLs look spammy and duplicate easily.",
-     ["Use short lowercase hyphenated paths, e.g. /services/web-design.",
-      "301-redirect the old URL to the clean one."], "Medium", "Medium"),
-    ("robots.txt", "robots.txt controls what crawlers may fetch; a "
-     "missing or over-blocking file can hide pages/assets from Google.",
-     ["Publish /robots.txt allowing public content and CSS/JS, and "
-      "add a Sitemap: line with the full sitemap URL.",
-      "Remove Disallow rules covering important pages/assets."],
-     "Low", "High"),
-    ("sitemap", "The sitemap is the map you hand to search engines; a "
-     "missing/broken sitemap slows discovery of new pages.",
-     ["Generate /sitemap.xml with only canonical, indexable, HTTP 200 "
-      "URLs.", "Reference it in robots.txt and submit in Search "
-      "Console."], "Low", "High"),
-    ("json-ld", "Structured data lets Google/AI assistants understand "
-     "the business and unlock rich results; invalid JSON-LD is ignored.",
-     ["Fix the JSON syntax / add the missing required field shown.",
-      "Validate with Google's Rich Results Test."], "Medium", "High"),
-    ("schema", "Schema markup is how search and AI answer engines "
-     "identify your business, products and FAQs.",
-     ["Add the missing schema type as JSON-LD in <head> with all "
-      "required fields.", "Validate in the Rich Results Test."],
-     "Medium", "Medium"),
-    ("llms.txt", "llms.txt guides AI crawlers (ChatGPT, Perplexity) to "
-     "your key content.",
-     ["Publish /llms.txt listing your main pages and a one-line "
-      "summary of the business."], "Low", "Low"),
-    ("question-style", "Question headings match how people ask Google "
-     "AI Overviews and ChatGPT, improving answer-engine visibility.",
-     ["Add FAQ-style H2/H3 questions with concise answers, plus "
-      "FAQPage schema."], "Medium", "Low"),
-    ("font", "Fonts affect readability, layout shift (CLS) and load "
-     "speed; invisible text (FOIT) and heavy font files hurt both UX "
-     "and Core Web Vitals.",
-     ["Use font-display: swap, subset to needed weights, serve woff2, "
-      "and preload the main font file."], "Medium", "Medium"),
     ("render-blocking", "CSS/JS in <head> blocks first paint; users "
      "stare at a blank page while files download.",
      ["Add defer/async to scripts, inline critical CSS, and load the "
@@ -1642,7 +1107,7 @@ _WHY_FIX = [
      ["Resize to display size, compress, and serve WebP/AVIF with "
       "srcset for responsive sizes."], "Low", "High"),
     ("page weight", "Heavy pages load slowly on mobile data, raising "
-     "bounce rate and hurting rankings.",
+     "bounce rate.",
      ["Compress images, minify/bundle JS+CSS, lazy-load below-fold "
       "media, and remove unused code."], "Medium", "High"),
     ("requests", "Every request adds latency, especially on mobile "
@@ -1669,8 +1134,7 @@ _WHY_FIX = [
      ["Enable page caching/CDN, optimise database queries, upgrade "
      "hosting if needed."], "High", "High"),
     ("viewport", "Without a correct viewport meta, phones render the "
-     "desktop layout zoomed out — unreadable and penalised in mobile "
-     "rankings.",
+     "desktop layout zoomed out — unreadable on mobile.",
      ["Add <meta name=\"viewport\" content=\"width=device-width, "
       "initial-scale=1\"> in <head>."], "Low", "Critical"),
     ("fixed width", "Fixed pixel widths wider than phone screens cause "
@@ -1680,34 +1144,26 @@ _WHY_FIX = [
     ("@media", "Without media queries the layout cannot adapt to "
      "phones/tablets.",
      ["Add responsive breakpoints (e.g. max-width:768px) adjusting "
-      "layout, font sizes and navigation."], "High", "High"),
+      "layout, text sizes and navigation."], "High", "High"),
     ("pinch-zoom", "Blocking zoom fails accessibility guidelines and "
      "frustrates low-vision users.",
      ["Remove user-scalable=no / maximum-scale=1 from the viewport "
       "meta."], "Low", "Medium"),
-    ("lang", "The lang attribute tells screen readers and search "
-     "engines the page language.",
+    ("lang", "The lang attribute tells screen readers the page "
+     "language so pronunciation is correct.",
      ["Set <html lang=\"en\"> (or the correct language code)."],
      "Low", "Low"),
     ("charset", "Without a charset declaration, browsers may render "
      "text garbled (mojibake).",
      ["Add <meta charset=\"utf-8\"> as the first tag in <head>."],
      "Low", "Medium"),
-    ("hreflang", "hreflang tags tell Google which language/region "
-     "version to show; incomplete sets cause wrong-language results.",
-     ["Add reciprocal hreflang links for every language version plus "
-      "hreflang=\"x-default\"."], "Medium", "Medium"),
-    ("favicon", "A missing favicon shows a blank icon in tabs/search "
-     "results and logs 404s.",
-     ["Add <link rel=\"icon\" href=\"/favicon.ico\"> (and a 180×180 "
-      "apple-touch-icon)."], "Low", "Low"),
     ("header", "Security headers protect visitors from clickjacking, "
      "MIME-sniffing and protocol-downgrade attacks.",
      ["Add the header shown in the evidence at server/CDN level."],
      "Low", "Medium"),
-    ("https", "Non-HTTPS sites are marked \"Not secure\", rank lower, "
-     "and browsers block powerful features.",
-     ["Install a TLS certificate (e.g. Let's Encrypt) and 301-redirect "
+    ("https", "Non-HTTPS sites are marked \"Not secure\" and "
+     "browsers block powerful features.",
+     ["Install a TLS certificate (e.g. Let's Encrypt) and redirect "
       "all http:// traffic to https://."], "Medium", "Critical"),
     ("password", "Collecting passwords over HTTP exposes credentials "
      "to anyone on the network path.",
@@ -1746,8 +1202,8 @@ def _why_fix(message, category):
     for key, why, fix, effort, impact in _WHY_FIX:
         if key in msg:
             return why, fix, effort, impact
-    return (f"This {category} issue can affect user experience, "
-            "search visibility or conversions if left unfixed.",
+    return (f"This {category} issue can affect user experience or "
+            "conversions if left unfixed.",
             ["Review the exact location and evidence shown, fix the "
              "underlying code/content, then re-run the audit to verify."],
             "Medium", "Medium")
@@ -1764,8 +1220,8 @@ def _evidence_from_message(message):
     for label, pat in (("load_ms", r"(\d+)\s*ms"), ("size_kb", r"(\d+)\s*KB"),
                        ("chars", r"(\d+)\s*chars"),
                        ("count", r"(\d+)\s+(?:image|link|element|script|"
-                                 r"stylesheet|font|request|page|h1|button|"
-                                 r"form|input|weight|family|families)")):
+                                 r"stylesheet|request|page|h1|button|"
+                                 r"form|input|weight)")):
         m = re.search(pat, message or "")
         if m and label not in ev:
             ev[label] = int(m.group(1))
@@ -1803,10 +1259,6 @@ def _find_snippet(message, parser, final_url):
             return rec.get("snippet", ""), _loc(
                 final_url, "link", "href", rec["href"],
                 f'link[href="{rec["href"]}"]')
-    if "canonical" in low:
-        return parser.canonical_snippet, _loc(
-            final_url, "link", "href", parser.canonical,
-            'link[rel="canonical"]')
     if "viewport" in low or "pinch-zoom" in low:
         return parser.viewport_snippet, _loc(
             final_url, "meta", "content", parser.viewport,
@@ -1818,18 +1270,6 @@ def _find_snippet(message, parser, final_url):
         return (f"<title>{parser.clean_title}</title>"
                 if parser.clean_title else "(no <title> in <head>)"), \
             _loc(final_url, "title", "", parser.clean_title, "head > title")
-    if "meta description" in low:
-        return (f'<meta name="description" '
-                f'content="{_snippet(parser.meta_description, 200)}">'), \
-            _loc(final_url, "meta", "content", parser.meta_description,
-                 'meta[name="description"]')
-    if "og:" in low or "twitter" in low or "robots" in low and "meta" in low:
-        for rec in parser.meta_records:
-            if rec["name"] and rec["name"] in low:
-                return rec["snippet"], _loc(final_url, "meta", "content",
-                                            rec["content"],
-                                            f'meta[name="{rec["name"]}"]')
-        return "(tag missing from <head>)", _loc(final_url, "head")
     if "duplicate id" in low:
         for rec in parser.id_records:
             if rec["id"] in msg:
@@ -1845,7 +1285,7 @@ def _find_snippet(message, parser, final_url):
         outline = " > ".join(f"H{r['level']}:{r['text'][:30]}"
                              for r in parser.heading_records[:8])
         return outline, _loc(final_url, "h1-h6", "", outline, "body")
-    if "fixed width" in low or "font-size" in low or "under 12px" in low:
+    if "fixed width" in low or "under 12px" in low:
         for rec in parser.inline_style_records:
             if re.search(r"(?:min-)?width\s*:\s*\d{3,}px|font-size\s*:\s*\d+px",
                          rec["style"]):
@@ -1866,12 +1306,6 @@ def _find_snippet(message, parser, final_url):
             if form.get("snippet"):
                 return form["snippet"], _loc(final_url, "form", "action",
                                              form["action"], "form")
-    if "json-ld" in low or "schema" in low:
-        if parser.jsonld_blocks:
-            return _snippet(parser.jsonld_blocks[0], 300), _loc(
-                final_url, "script", "type", "application/ld+json",
-                'script[type="application/ld+json"]')
-        return "(no JSON-LD block in page)", _loc(final_url, "head")
     if "@media" in low:
         return "(no @media rule in sampled CSS)", _loc(
             final_url, "style", "", "", "stylesheet")
@@ -1940,7 +1374,7 @@ def enrich_issue(raw, index, final_url="", parser=None):
         return enriched
 
 
-def issue_detail_text(i):
+def issue_detail_text(i, redact_pii=True):
     """Plain-text deep detail for one issue (copy button / Markdown)."""
     loc = i.get("location") or {}
     lines = [f"[{i.get('id', '')}] {i['severity'].upper()} · "
@@ -1963,26 +1397,35 @@ def issue_detail_text(i):
         lines.append(f"Fix {n}: {step}")
     lines.append(f"Effort: {i.get('effort', '')} · "
                  f"Impact: {i.get('impact', '')}")
-    return "\n".join(lines)
+    # Secrets always redacted; PII unless the toggle keeps it.
+    return redact_text("\n".join(lines), include_pii=redact_pii)[0]
 
 
-def contact_links(final_url="", score=None, issues=None):
-    """mailto/tel/WhatsApp deep links with the audit pre-filled."""
-    domain = urlparse(final_url or "").netloc or final_url or "my website"
+def contact_links(final_url="", score=None, issues=None,
+                  redact_pii=True):
+    """mailto/tel/WhatsApp deep links with the audit pre-filled.
+
+    Issue text and the audited URL are redacted before they enter the
+    pre-filled message (secrets always; PII per ``redact_pii``). The
+    contact identity itself is intentionally public.
+    """
+    final_url = redact_text(final_url or "", include_pii=redact_pii)[0]
+    domain = urlparse(final_url).netloc or final_url or "my website"
     score_txt = f"{score}/100" if score is not None else "see report"
-    subject = f"Fix my website bugs & SEO — {domain} (Score {score_txt})"
-    top = sorted(issues or [],
+    subject = f"Fix my website bugs — {domain} (Score {score_txt})"
+    top = sorted(filter_legacy_issues(issues),
                  key=lambda i: _SEV_ORDER.get(i.get("severity"), 9))[:5]
     top_lines = "\n".join(
         f"- [{i.get('severity', '').upper()}] {i.get('category', '')}: "
-        f"{i.get('message', '')}" for i in top) or "- (see attached report)"
+        f"{redact_text(i.get('message', ''), include_pii=redact_pii)[0]}"
+        for i in top) or "- (see attached report)"
     body = (f"Hello Md,\n\nI ran your AI QA Agent on {final_url or domain} "
-            f"and it scored {score_txt}. Please fix these bugs & SEO "
-            f"problems:\n\n{top_lines}\n\nPlease share price and timeline."
+            f"and it scored {score_txt}. Please fix these bugs:"
+            f"\n\n{top_lines}\n\nPlease share price and timeline."
             f"\n\nThank you.")
     wa_text = (f"Hello Md, I ran your AI QA Agent on "
                f"{final_url or domain} (score {score_txt}). "
-               "Please fix my website bugs & SEO problems.")
+               "Please fix my website bugs.")
     return {
         **CONTACT,
         "mailto": f"mailto:{CONTACT['email']}?subject={quote(subject)}"
@@ -1994,97 +1437,10 @@ def contact_links(final_url="", score=None, issues=None):
     }
 
 
-# ------------------------------------------- new technical SEO checks
+# ------------------------------------------- accessibility link text
 _GENERIC_ANCHORS = {"click here", "here", "read more", "more", "link",
                     "this", "this link", "learn more", "go", "details",
                     "view", "open", "see more", "info"}
-_SCHEMA_REQUIRED = {
-    "Organization": ["name", "url"],
-    "LocalBusiness": ["name", "address"],
-    "WebSite": ["name", "url"],
-    "Product": ["name", "offers"],
-    "FAQPage": ["mainEntity"],
-    "BreadcrumbList": ["itemListElement"],
-    "Article": ["headline", "author", "datePublished"],
-    "BlogPosting": ["headline", "author", "datePublished"],
-    "NewsArticle": ["headline", "author", "datePublished"],
-}
-
-
-def _schema_items(parser):
-    items = []
-    for block in parser.jsonld_blocks:
-        try:
-            data = json.loads(block)
-        except Exception:
-            continue
-        stack = data if isinstance(data, list) else [data]
-        while stack:
-            item = stack.pop()
-            if isinstance(item, dict):
-                if item.get("@type"):
-                    items.append(item)
-                stack.extend(item.get("@graph", []) or [])
-    return items
-
-
-def structured_data_issues(parser, final_url=""):
-    """Required-field validation for common schema types."""
-    issues = []
-    for item in _schema_items(parser):
-        types = item.get("@type")
-        for t in (types if isinstance(types, list) else [types]):
-            required = _SCHEMA_REQUIRED.get(t)
-            if not required:
-                continue
-            missing = [f for f in required
-                       if item.get(f) in (None, "", [], {})]
-            if missing:
-                issues.append(issue(
-                    "minor", "GEO/AEO",
-                    f"{t} schema missing required field(s): "
-                    f"{', '.join(missing)} - rich results may not show",
-                    page_url=final_url,
-                    location=_loc(final_url, "script", "type",
-                                  "application/ld+json",
-                                  'script[type="application/ld+json"]'),
-                    code_snippet=_snippet(json.dumps(item)[:300]),
-                    evidence={"schema_type": t,
-                              "missing_fields": missing,
-                              "present_fields": sorted(
-                                  k for k in item if not k.startswith("@"))}))
-    return issues
-
-
-def url_structure_issues(urls, final_url=""):
-    issues, seen = [], set()
-    for url in urls:
-        parsed = urlparse(url)
-        path = parsed.path or "/"
-        problems = []
-        if len(url) > 100:
-            problems.append(f"very long URL ({len(url)} chars)")
-        if "_" in path:
-            problems.append("underscores in path (use hyphens)")
-        if any(c.isupper() for c in path):
-            problems.append("uppercase letters in path")
-        if parsed.query and len(parse_qs(parsed.query)) > 2:
-            problems.append(f"{len(parse_qs(parsed.query))} query "
-                            "parameters")
-        if "//" in path:
-            problems.append("double slash in path")
-        for problem in problems:
-            key = (problem.split(" (")[0], path)
-            if key in seen:
-                continue
-            seen.add(key)
-            issues.append(issue(
-                "minor", "Bugs", f"URL structure: {problem}: {url[:120]}",
-                page_url=url,
-                location=_loc(url, "a", "href", url),
-                evidence={"url": url, "path": path,
-                          "length": len(url)}))
-    return issues[:10]
 
 
 def anchor_text_issues(parser, final_url=""):
@@ -2094,7 +1450,7 @@ def anchor_text_issues(parser, final_url=""):
         if text in _GENERIC_ANCHORS and rec["href"] not in seen:
             seen.add(rec["href"])
             issues.append(issue(
-                "minor", "Bugs",
+                "minor", "Accessibility",
                 f"Generic anchor text \"{rec['text'].strip()}\" -> "
                 f"{rec['href'][:100]}",
                 page_url=final_url,
@@ -2105,56 +1461,6 @@ def anchor_text_issues(parser, final_url=""):
                 evidence={"anchor_text": rec["text"].strip(),
                           "href": rec["href"]}))
     return issues[:8]
-
-
-def technical_seo_checks(parser, final_url=""):
-    """Canonical mismatch, robots directives, hreflang, URL/anchor
-    quality, schema required fields. Pure/offline-testable."""
-    issues = []
-    if parser.canonical:
-        canon = urljoin(final_url, parser.canonical)
-        here = (final_url or "").split("#")[0]
-        norm = lambda u: u.rstrip("/").lower()  # noqa: E731
-        if final_url and norm(canon) != norm(here):
-            issues.append(issue(
-                "minor", "Bugs",
-                f"Canonical points to a different URL: {canon} "
-                f"(this page: {here}) - confirm this is intentional, "
-                "otherwise this page will not be indexed",
-                page_url=final_url,
-                location=_loc(final_url, "link", "href", parser.canonical,
-                              'link[rel="canonical"]'),
-                code_snippet=parser.canonical_snippet,
-                evidence={"canonical": canon, "page_url": here}))
-    robots = parser.robots_meta.lower()
-    if "nofollow" in robots:
-        issues.append(issue(
-            "minor", "Bugs",
-            f"Homepage robots meta includes nofollow "
-            f"(content=\"{parser.robots_meta}\")",
-            page_url=final_url,
-            location=_loc(final_url, "meta", "content",
-                          parser.robots_meta, 'meta[name="robots"]'),
-            code_snippet=f'<meta name="robots" '
-                         f'content="{parser.robots_meta}">',
-            evidence={"robots_meta": parser.robots_meta}))
-    if parser.hreflang_links:
-        langs = [h["hreflang"].lower() for h in parser.hreflang_links]
-        if "x-default" not in langs:
-            issues.append(issue(
-                "info", "Bugs",
-                f"{len(langs)} hreflang link(s) ({', '.join(langs[:6])}) "
-                "but no hreflang=\"x-default\" fallback",
-                page_url=final_url,
-                location=_loc(final_url, "link", "hreflang",
-                              ", ".join(langs), "link[hreflang]"),
-                code_snippet=parser.hreflang_links[0]["snippet"],
-                evidence={"hreflang_values": langs}))
-    elif parser.html_lang and parser.html_lang.lower() not in ("en",):
-        pass  # single-language non-English site: hreflang not required
-    issues += anchor_text_issues(parser, final_url)
-    issues += structured_data_issues(parser, final_url)
-    return issues
 
 
 # ------------------------------------------------------------------ crawl
@@ -2179,9 +1485,6 @@ def crawl_pages(start_url, homepage_parser, max_pages, progress=None):
 
     enqueue(start_url, homepage_parser, depth=1)
     pages, issues = [], []
-    inbound = Counter()
-    for href, _ in homepage_parser.links:
-        inbound[urljoin(start_url, href).split("#")[0].rstrip("/")] += 1
     idx = 0
     while idx < len(queue) and len(pages) < max_pages:
         url, depth = queue[idx]
@@ -2238,71 +1541,99 @@ def crawl_pages(start_url, homepage_parser, max_pages, progress=None):
                             if "Broken anchor" in i[2]
                             or "Duplicate id" in i[2]]
             page_issues += heading_order_issues(parser, path)
-            page_issues += image_filename_issues(parser, path)
-        if status < 400:
-            robots_low = parser.robots_meta.lower()
-            if "noindex" in robots_low:
-                page_issues.append(issue(
-                    "critical", "Bugs",
-                    f"{path} has robots noindex "
-                    f"(content=\"{parser.robots_meta}\") - it will be "
-                    "removed from Google",
-                    page_url=final_url,
-                    location=_loc(final_url, "meta", "content",
-                                  parser.robots_meta,
-                                  'meta[name="robots"]'),
-                    code_snippet=f'<meta name="robots" '
-                                 f'content="{parser.robots_meta}">',
-                    evidence={"robots_meta": parser.robots_meta,
-                              "path": path}))
-            if parser.canonical:
-                canon = urljoin(final_url, parser.canonical)
-                if canon.rstrip("/").lower() != \
-                        final_url.rstrip("/").lower():
-                    page_issues.append(issue(
-                        "minor", "Bugs",
-                        f"{path} canonical points elsewhere: {canon}",
-                        page_url=final_url,
-                        location=_loc(final_url, "link", "href",
-                                      parser.canonical,
-                                      'link[rel="canonical"]'),
-                        code_snippet=parser.canonical_snippet,
-                        evidence={"canonical": canon,
-                                  "page_url": final_url}))
-            page_issues += [i for i in technical_seo_checks(
-                parser, final_url)
-                if "anchor text" in i[2] or "schema missing" in i[2]][:4]
+            page_issues += anchor_text_issues(parser, final_url)[:4]
         issues.extend(page_issues)
-        for href, _ in parser.links:
-            inbound[urljoin(final_url, href).split("#")[0].rstrip("/")] += 1
         pages.append({"url": final_url, "path": path, "status": status,
                       "load_ms": r["load_ms"], "ttfb_ms": r["ttfb_ms"],
                       "title": parser.clean_title,
-                      "title_length": len(parser.clean_title),
-                      "meta_description": parser.meta_description,
-                      "meta_description_length":
-                          len(parser.meta_description),
-                      "canonical": urljoin(final_url, parser.canonical)
-                      if parser.canonical else "",
-                      "robots_meta": parser.robots_meta,
                       "h1": h1s[0] if h1s else "",
                       "depth": depth,
-                      "internal_links": internal_link_count(parser, final_url),
                       "issues": len(page_issues)})
         enqueue(final_url, parser, depth=depth + 1)
-    for p in pages:
-        p["inbound"] = inbound.get(p["url"].rstrip("/"), 0)
     return pages, issues
 
 
 def score_issues(issues):
-    """Health score /100 with per-category caps. issues: (sev, cat, msg)."""
+    """Health score /100 with per-category caps. issues: (sev, cat, msg).
+
+    Out-of-scope legacy (SEO/GEO/font) findings are filtered BEFORE
+    scoring, so they can never deduct from the debugging score even
+    if a legacy caller still passes them in relabelled as "Bugs".
+    """
     per_category = {}
-    for sev, cat, _ in issues:
+    for sev, cat, _ in filter_legacy_issues(issues):
         cap = CATEGORY_CAPS.get(cat, 15)
         per_category[cat] = min(cap, per_category.get(cat, 0)
                                 + SEVERITY_WEIGHTS.get(sev, 0))
     return max(0, round(100 - sum(per_category.values()))), per_category
+
+
+# ------------------------------------------------- persist/export gate
+_LEGACY_RESULT_KEYS = frozenset({
+    "seo", "geo", "aeo", "geo_aeo", "seo_geo", "fonts", "font",
+    "jsonld_types", "robots.txt", "robots_groups", "robots_disallow",
+    "robots_sitemaps", "sitemap.xml", "sitemap_url_count",
+    "llms.txt (AI crawler guide)", "question_headings",
+    "meta_description", "meta_description_length", "canonical",
+    "robots_meta", "internal_links", "inbound"})
+
+
+def _scrub_legacy_result(obj):
+    """Recursively drop legacy keys/categories from a result dict.
+
+    Defence in depth for results built by older versions and handed
+    back for re-export: legacy findings/keys never reach a file.
+    """
+    if isinstance(obj, dict):
+        return {k: _scrub_legacy_result(v) for k, v in obj.items()
+                if k not in FORBIDDEN_CATEGORIES
+                and str(k).lower() not in _LEGACY_RESULT_KEYS}
+    if isinstance(obj, list):
+        return [_scrub_legacy_result(v) for v in obj
+                if not is_legacy_issue(v)]
+    if isinstance(obj, tuple):
+        return [_scrub_legacy_result(v) for v in obj]
+    return obj
+
+
+def exportable_result(result, redact_pii=True):
+    """The single gate every persisted/exported result passes through.
+
+    Order matters: legacy SEO/GEO/font findings are dropped and the
+    score is recomputed from the survivors, THEN the one redactor
+    runs (secrets always; email/phone PII unless ``redact_pii`` is
+    False). The contact identity is intentionally public (approved
+    by Md) and is rebuilt from the already-redacted URL/issues, so
+    pre-filled messages cannot leak a secret either.
+    """
+    original = result or {}
+    clean = _scrub_legacy_result(original)
+    issues = filter_legacy_issues(clean.get("issues"))
+    clean["issues"] = issues
+    # Rescore only when legacy findings/deductions were actually
+    # dropped; otherwise the caller's score stands as computed.
+    legacy_dropped = (
+        len(issues) != len(original.get("issues") or [])
+        or any(k in FORBIDDEN_CATEGORIES for k in
+               (original.get("score_deductions_by_category") or {}))
+        or any(k in FORBIDDEN_CATEGORIES for k in
+               (original.get("issues_by_category") or {})))
+    if legacy_dropped:
+        score, per_category = score_issues(
+            [(i.get("severity", "info"), i.get("category", ""),
+              i.get("message", "")) for i in issues])
+        clean["score"] = score
+        clean["score_deductions_by_category"] = per_category
+    clean["issues_by_category"] = {
+        cat: [i for i in issues if i.get("category") == cat]
+        for cat in CATEGORIES}
+    clean = redact_value(clean, include_pii=redact_pii)
+    clean["redaction"] = {"secrets": "always", "pii": bool(redact_pii)}
+    clean["contact"] = contact_links(clean.get("final_url", ""),
+                                     clean.get("score"),
+                                     clean.get("issues"),
+                                     redact_pii=redact_pii)
+    return clean
 
 
 # ------------------------------------------------------------------ audit
@@ -2329,13 +1660,16 @@ def _normalize_url(url):
 
 def run_audit(url, max_pages=None, max_links=None, out_dir=None,
               progress_callback=None, preset=None, project=None,
-              store_path=None, cancel_event=None):
+              store_path=None, cancel_event=None, redact_pii=True):
     """Run a full audit. Used by the CLI and the desktop app.
 
     progress_callback(message: str, fraction: float|None) is called as
     stages complete. Returns the structured result dict (score, issues,
     issues_by_category, pages, report_paths, ...).
     Raises AuditError with a friendly message for bad/unreachable URLs.
+
+    ``redact_pii=False`` keeps email/phone PII in persisted/exported
+    reports; secrets are redacted regardless (no toggle disables it).
     """
     def progress(message, fraction=None):
         if cancel_event is not None and cancel_event.is_set():
@@ -2391,8 +1725,6 @@ def run_audit(url, max_pages=None, max_links=None, out_dir=None,
                        f"Homepage HTML took {home['load_ms']} ms to load"))
     if not parser.clean_title:
         issues.append(("major", "Bugs", "Missing <title>"))
-    if not parser.meta_description:
-        issues.append(("minor", "Bugs", "Missing meta description"))
     if is_web and urlparse(final_url).scheme != "https":
         issues.append(("critical", "Security",
                        "Site is not served over HTTPS"))
@@ -2434,6 +1766,8 @@ def run_audit(url, max_pages=None, max_links=None, out_dir=None,
                                "associated label"))
 
     issues.extend(bug_checks(parser, final_url))
+    issues.extend(heading_order_issues(parser))
+    issues.extend(anchor_text_issues(parser, final_url))
     platform = detect_platform(parser, text, home["headers"], final_url)
     for sev, cat, msg, detail in platform_checks(
             parser, text, final_url, platform):
@@ -2462,7 +1796,7 @@ def run_audit(url, max_pages=None, max_links=None, out_dir=None,
                 if sev != "info":
                     broken += 1
 
-    # Redirect chains on sampled internal links + URL structure.
+    # Redirect chains on sampled internal links (latency cost).
     if is_web:
         internal = [u for u in to_check
                     if urlparse(u).netloc == urlparse(final_url).netloc]
@@ -2488,36 +1822,7 @@ def run_audit(url, max_pages=None, max_links=None, out_dir=None,
                     page_url=final_url,
                     location=_loc(final_url, "a", "href", link),
                     evidence={"chain": chain, "hops": 1}))
-        issues.extend(url_structure_issues(
-            [final_url] + internal[:20], final_url))
-        # www / non-www + http->https consistency (sampled, info-level
-        # unless both variants serve 200 = duplicate-content risk).
-        parsed_home = urlparse(final_url)
-        host = parsed_home.netloc
-        bare = host[4:] if host.startswith("www.") else host
-        variants = [f"https://www.{bare}/", f"https://{bare}/",
-                    f"http://{bare}/"]
-        served = []
-        for variant in variants:
-            if variant.rstrip("/").lower() == \
-                    final_url.rstrip("/").lower():
-                served.append((variant, status))
-                continue
-            chain = probe_redirects(variant, max_hops=3)
-            if chain:
-                served.append((variant, chain[0]["status"]))
-        ok_variants = [v for v, code in served if code == 200]
-        if len(ok_variants) > 1:
-            issues.append(issue(
-                "minor", "Bugs",
-                "Multiple host variants serve HTTP 200 without "
-                f"redirecting to one canonical host: "
-                f"{', '.join(ok_variants)}",
-                page_url=final_url,
-                evidence={"variants_checked": served,
-                          "serving_200": ok_variants}))
-
-    progress("Checking mobile, fonts, performance, SEO ...", 0.45)
+    progress("Checking mobile, performance, security ...", 0.45)
     css_sources = fetch_css_sources(parser, final_url)
     css_text = "\n".join(text for _, text in css_sources)
     mobile = mobile_checks(parser, final_url, issues, css_text=css_text)
@@ -2531,28 +1836,20 @@ def run_audit(url, max_pages=None, max_links=None, out_dir=None,
     pages, crawl_issues = crawl_pages(final_url, parser, max_pages,
                                       progress=progress)
     issues.extend(crawl_issues)
-    homepage_entry = {"url": final_url,
-                      "path": urlparse(final_url).path or "/",
-                      "title": parser.clean_title,
-                      "meta_description": parser.meta_description,
-                      "internal_links": internal_link_count(parser, final_url),
-                      "depth": 0, "inbound": 1}
-    issues.extend(cross_page_checks([homepage_entry] + pages))
-
     extras = playwright_extras(final_url, out_dir) if is_web else None
     if extras and extras.get("console_errors"):
         for e in extras["console_errors"][:5]:
             issues.append(("major", "Bugs", f"Console error: {e[:160]}"))
 
+    # Legacy scope is filtered BEFORE scoring/enrichment/persistence,
+    # even though no check above generates it any more.
+    issues = filter_legacy_issues(issues)
     score, per_category = score_issues(issues)
     issue_dicts = [enrich_issue(raw, n, final_url, parser)
                    for n, raw in enumerate(issues, 1)]
     annotate(issue_dicts)
     by_category = {cat: [i for i in issue_dicts if i["category"] == cat]
                    for cat in CATEGORIES}
-    for i in issue_dicts:  # safety: never drop an unknown category
-        if i["category"] not in by_category:
-            by_category[i["category"]] = [i]
 
     coverage = build_coverage(
         issue_dicts, pages=pages, browser_extras=extras,
@@ -2584,11 +1881,16 @@ def run_audit(url, max_pages=None, max_links=None, out_dir=None,
                    "broken_links": broken},
         "issues": issue_dicts,
         "issues_by_category": by_category,
-        "contact": contact_links(final_url, score, issue_dicts),
+        "contact": contact_links(final_url, score, issue_dicts,
+                                 redact_pii=redact_pii),
         "browser": extras, "mobile": mobile,
         "pages": pages, "pages_crawled": pages, "deep": deep,
         "audited_at": datetime.now(timezone.utc).isoformat(),
     }
+    # One gate before persistence AND export: legacy findings out,
+    # score recomputed, secrets (always) + PII (per toggle) redacted.
+    result = exportable_result(result, redact_pii=redact_pii)
+    issue_dicts = result["issues"]
     if project is not None and Store is not None:
         try:
             store = Store(store_path)
@@ -2601,29 +1903,32 @@ def run_audit(url, max_pages=None, max_links=None, out_dir=None,
             result["project"] = {k: proj.get(k) for k in
                                  ("id", "name", "url", "preset",
                                   "max_pages")}
-            result["changes"] = store.record_run(proj, result)
+            result["changes"] = store.record_run(
+                proj, result, redact_pii=redact_pii)
             result["run_id"] = result["changes"]["run_id"]
             result["lifecycle_summary"] = lifecycle_summary(issue_dicts)
             store.close()
         except Exception as e:  # history must never break an audit
-            result["history_error"] = f"{type(e).__name__}: {e}"
+            result["history_error"] = redact_text(
+                f"{type(e).__name__}: {e}", include_pii=redact_pii)[0]
     report_paths = {"json": str(Path(out_dir, "report.json")),
                     "md": str(Path(out_dir, "report.md")),
                     "html": str(Path(out_dir, "report.html"))}
     result["report_paths"] = report_paths
     Path(report_paths["json"]).write_text(
         json.dumps(result, indent=2), encoding="utf-8")
-    Path(report_paths["md"]).write_text(render_md(result), encoding="utf-8")
-    Path(report_paths["html"]).write_text(render_html(result),
-                                          encoding="utf-8")
+    Path(report_paths["md"]).write_text(
+        render_md(result, redact_pii=redact_pii), encoding="utf-8")
+    Path(report_paths["html"]).write_text(
+        render_html(result, redact_pii=redact_pii), encoding="utf-8")
     progress("Done", 1.0)
     return result
 
 
-def audit(url, out_dir, max_links=25, max_pages=10):
+def audit(url, out_dir, max_links=25, max_pages=10, redact_pii=True):
     """Backward-compatible wrapper (v0.3 signature)."""
     return run_audit(url, max_pages=max_pages, max_links=max_links,
-                     out_dir=out_dir)
+                     out_dir=out_dir, redact_pii=redact_pii)
 
 
 # ---------------------------------------------------------------- reports
@@ -2632,20 +1937,20 @@ _SEV_ICON = {"critical": "🔴", "major": "🟠", "minor": "🟡", "info": "ℹ�
 
 
 def _grouped_issues(r):
-    by_cat = r.get("issues_by_category") or {}
-    if not by_cat:
-        by_cat = {}
-        for i in r["issues"]:
+    # Legacy categories/findings never render, even from old results.
+    by_cat = {}
+    for i in filter_legacy_issues(r.get("issues")):
+        if i.get("category") in CATEGORIES:
             by_cat.setdefault(i["category"], []).append(i)
-    ordered = [(cat, sorted(by_cat[cat],
-                             key=lambda i: _SEV_ORDER.get(i["severity"], 9)))
-               for cat in CATEGORIES if by_cat.get(cat)]
-    ordered += [(cat, items) for cat, items in by_cat.items()
-                if cat not in CATEGORIES and items]
-    return ordered
+    return [(cat, sorted(by_cat[cat],
+                          key=lambda i: _SEV_ORDER.get(i["severity"], 9)))
+            for cat in CATEGORIES if by_cat.get(cat)]
 
 
-def render_md(r):
+def render_md(r, redact_pii=True):
+    # Export gate: legacy out + score recomputed + one redactor
+    # (secrets always; PII per toggle) before anything is rendered.
+    r = exportable_result(r, redact_pii=redact_pii)
     lines = [f"# QA Audit Report — {r['final_url']}", "",
              f"**Health score: {r['score']}/100**  |  HTTP {r['status']}  |  "
              f"HTML load {r['load_ms']} ms"
@@ -2661,14 +1966,13 @@ def render_md(r):
                   f"Preset: {r.get('preset', 'Standard')} · "
                   f"Run: {r.get('run_id', '')}", ""]
     try:
-        lines += _qa_reports.platform_md(r)
-        lines += _qa_reports.changes_md(r)
-        lines += _qa_reports.coverage_md(r)
+        lines += _qa_reports.platform_md(r, redact_pii=redact_pii)
+        lines += _qa_reports.changes_md(r, redact_pii=redact_pii)
+        lines += _qa_reports.coverage_md(r, redact_pii=redact_pii)
     except Exception:
         pass
     deep = r.get("deep") or {}
     perf = deep.get("performance") or {}
-    fonts = deep.get("fonts") or {}
     if perf:
         lines.append(
             f"Performance: sampled page weight "
@@ -2676,12 +1980,6 @@ def render_md(r):
             f"~{perf.get('request_estimate', '?')} requests · "
             f"DOM {perf.get('dom_elements', '?')} elements · "
             f"compression {perf.get('compression') or 'none detected'}")
-    if fonts:
-        lines.append(
-            f"Fonts: {', '.join(fonts.get('services') or []) or 'self-hosted/none'}"
-            f" · families: {', '.join(fonts.get('families') or []) or 'none'}")
-    if perf or fonts:
-        lines.append("")
     if not r["issues"]:
         lines.append("✅ No issues found in this pass.")
     for cat, items in _grouped_issues(r):
@@ -2734,11 +2032,12 @@ def render_md(r):
                      f"elements={m['fixed_wide_elements']}")
         lines.append("")
     try:
-        lines += _qa_reports.manual_md(r)
+        lines += _qa_reports.manual_md(r, redact_pii=redact_pii)
     except Exception:
         pass
     contact = r.get("contact") or contact_links(
-        r.get("final_url", ""), r.get("score"), r.get("issues"))
+        r.get("final_url", ""), r.get("score"), r.get("issues"),
+        redact_pii=redact_pii)
     lines += ["## Get these bugs fixed", "",
               f"**{contact['name']} — {contact['role']}**  ",
               f"Email: {contact['email']}  ",
@@ -2751,7 +2050,8 @@ def render_md(r):
     return "\n".join(lines)
 
 
-def render_html(r):
+def render_html(r, redact_pii=True):
+    r = exportable_result(r, redact_pii=redact_pii)
     """Liquid Glass HTML report: frosted cards, score ring, category
     grid at a glance. Same information as the Markdown report."""
     score = r["score"]
@@ -2761,9 +2061,8 @@ def render_html(r):
     by_cat = r.get("issues_by_category") or {}
     sev_counts = {s: sum(1 for i in r["issues"] if i["severity"] == s)
                   for s in ("critical", "major", "minor", "info")}
-    icons = {"Bugs": "🐞", "Bugs": "🔎", "GEO/AEO": "✨", "Accessibility": "🔤",
-             "Performance": "⚡", "Mobile": "📱", "Accessibility": "♿",
-             "Security": "🛡️"}
+    icons = {"Bugs": "🐞", "Performance": "⚡", "Mobile": "📱",
+             "Accessibility": "♿", "Security": "🛡️"}
     cards = ""
     for cat in CATEGORIES:
         items = by_cat.get(cat) or []
@@ -2829,7 +2128,7 @@ def render_html(r):
     if not sections:
         sections = "<section class='glass'><p>✅ No issues found in this pass.</p></section>"
     deep = r.get("deep") or {}
-    perf, fonts = deep.get("performance") or {}, deep.get("fonts") or {}
+    perf = deep.get("performance") or {}
     facts = [f"HTTP {r['status']}", f"HTML load {r['load_ms']} ms"]
     if r.get("ttfb_ms"):
         facts.append(f"TTFB {r['ttfb_ms']} ms")
@@ -2844,11 +2143,6 @@ def render_html(r):
         facts.append(f"~{perf.get('request_estimate', '?')} requests")
         facts.append(f"DOM {perf.get('dom_elements', '?')} elements")
         facts.append(f"Compression {perf.get('compression') or 'none'}")
-    if fonts:
-        facts.append("Fonts: " + (", ".join(fonts.get("services") or [])
-                                  or "self-hosted/none"))
-        if fonts.get("families"):
-            facts.append("Families: " + ", ".join(fonts["families"]))
     if r.get("mobile"):
         m = r["mobile"]
         facts.append(f"Mobile viewport: {m['viewport'] or 'MISSING'}")
@@ -2867,7 +2161,8 @@ def render_html(r):
     circ = 2 * 3.14159 * 64
     dash = circ * score / 100
     contact = r.get("contact") or contact_links(
-        r.get("final_url", ""), score, r.get("issues"))
+        r.get("final_url", ""), score, r.get("issues"),
+        redact_pii=redact_pii)
     contact_html = (
         "<section class='glass contact'><h2>Get these bugs fixed</h2>"
         f"<div><b>{html.escape(contact['name'])}</b> — "
@@ -2883,7 +2178,8 @@ def render_html(r):
         f"href='{html.escape(contact['whatsapp_url'], quote=True)}'>"
         "💬 WhatsApp</a></section>")
     try:
-        coverage_section = _qa_reports.coverage_html(r)
+        coverage_section = _qa_reports.coverage_html(
+            r, redact_pii=redact_pii)
     except Exception:
         coverage_section = ""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -2939,6 +2235,10 @@ def main(argv=None):
     ap.add_argument("--project", default=None,
                     help="Project name: saves run + finding lifecycle "
                          "to local SQLite workspace history")
+    ap.add_argument("--keep-pii", action="store_true",
+                    help="Keep email/phone PII in reports. Secrets "
+                         "(API keys, passwords, tokens) are always "
+                         "redacted and cannot be kept.")
     ap.add_argument("--store", default=None,
                     help="Workspace DB path (default "
                          "~/AI-QA-Agent-Reports/workspace.db)")
@@ -2952,7 +2252,8 @@ def main(argv=None):
                       preset=args.preset,
                       project=({"name": args.project, "url": args.url}
                                if args.project else None),
-                      store_path=args.store)
+                      store_path=args.store,
+                      redact_pii=not args.keep_pii)
     except AuditError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 2

@@ -2,10 +2,10 @@ mod window_chrome;
 use ai_qa_agent::{heuristic_analyze, payload_preview, ProviderConfig, ToolKind, ToolRequest};
 use ai_qa_telemetry::{cluster_logs, detect_regressions, redact_secrets, LogEvent, RingBuffer};
 use serde_json::{json, Value};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
-use tauri::{Emitter, Manager, State};
+use tauri::{Emitter, State};
 
 pub struct AppState {
     pub ring: Mutex<RingBuffer>,
@@ -98,27 +98,108 @@ fn log_snapshot(state: State<AppState>, severity: Option<String>, pattern: Optio
     json!({"events": events, "clusters": cluster_logs(&events), "dropped": ring.dropped})
 }
 
+/// Hide the console window a console-subsystem sidecar would flash on
+/// Windows when spawned from the GUI (stdio pipes still work).
+fn hide_console(cmd: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    #[cfg(not(windows))]
+    let _ = cmd;
+}
+
+fn is_python_script(path: &std::path::Path) -> bool {
+    path.extension().map(|e| e == "py").unwrap_or(false)
+}
+
+/// Command that runs the sidecar one-shot (--legacy) protocol.
+///
+/// Packaged builds MUST use the bundled externalBin binary: no system
+/// Python, and never the unbundled `audit_sidecar.py` resource shim
+/// (its `main.py`/`auditor`/`ai_qa` imports are not shipped as loose
+/// files). The Python-script path is a development fallback only,
+/// taken when the source tree next to this crate actually exists —
+/// on a clean user machine it does not, so a missing bundled binary
+/// is an clear reinstall error instead of a broken Python spawn.
+fn sidecar_command(app: &tauri::AppHandle) -> Result<Command, String> {
+    if let Ok(p) = std::env::var("AI_QA_SIDECAR") {
+        let path = std::path::PathBuf::from(&p);
+        if is_python_script(&path) {
+            let python = std::env::var("AI_QA_PYTHON").unwrap_or_else(|_| {
+                if cfg!(windows) { "python".into() } else { "python3".into() } });
+            let mut c = Command::new(python);
+            c.arg(&path).arg("--legacy");
+            hide_console(&mut c);
+            return Ok(c);
+        }
+        let mut c = Command::new(&path);
+        c.arg("--legacy");
+        hide_console(&mut c);
+        return Ok(c);
+    }
+    if let Some(bin) = sidecar_binary_path(app) {
+        let mut c = Command::new(bin);
+        c.arg("--legacy");
+        hide_console(&mut c);
+        return Ok(c);
+    }
+    let dev_script = dev_sidecar_script();
+    if dev_script.exists() {
+        let python = std::env::var("AI_QA_PYTHON").unwrap_or_else(|_| {
+            if cfg!(windows) { "python".into() } else { "python3".into() } });
+        let mut c = Command::new(python);
+        c.arg(&dev_script).arg("--legacy");
+        hide_console(&mut c);
+        return Ok(c);
+    }
+    Err("Anexo sidecar is missing from this package. Reinstall Anexo \
+         from the official release — the sidecar ships inside the \
+         package and no system Python is required.".into())
+}
+
+/// Drain child stderr on a thread so a chatty sidecar can never
+/// deadlock on a full pipe; returns the collected text for errors.
+fn drain_stderr(child: &mut std::process::Child) -> std::thread::JoinHandle<String> {
+    let stderr = child.stderr.take();
+    std::thread::spawn(move || {
+        let mut buf = String::new();
+        if let Some(mut s) = stderr { let _ = s.read_to_string(&mut buf); }
+        buf
+    })
+}
+
+fn stderr_tail(text: &str) -> String {
+    let tail: String = text.chars().rev().take(500).collect::<String>()
+        .chars().rev().collect();
+    let tail = tail.trim();
+    if tail.is_empty() { String::new() } else { format!(" Sidecar stderr: {tail}") }
+}
+
 fn run_sidecar(app: &tauri::AppHandle, req: &Value) -> Result<Value, String> {
-    let python = std::env::var("AI_QA_PYTHON").unwrap_or_else(|_| {
-        if cfg!(windows) { "python".into() } else { "python3".into() } });
-    let script = sidecar_path(app);
-    let mut child = Command::new(&python).arg(&script)
+    let mut cmd = sidecar_command(app)?;
+    let mut child = cmd
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|e| format!("Could not start sidecar: {e}"))?;
+    let stderr_thread = drain_stderr(&mut child);
     child.stdin.take().unwrap().write_all(format!("{req}\n").as_bytes()).map_err(|e| e.to_string())?;
     let stdout = child.stdout.take().unwrap();
     let mut result = None;
+    let mut error = None;
     for line in BufReader::new(stdout).lines() {
         let line = line.map_err(|e| e.to_string())?;
         let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
         match v["type"].as_str() {
             Some("result") => result = Some(v["result"].clone()),
-            Some("error") => return Err(v["message"].as_str().unwrap_or("Sidecar failed").into()),
+            Some("error") => error = Some(v["message"].as_str().unwrap_or("Sidecar failed").to_string()),
             _ => {}
         }
     }
     let _ = child.wait();
-    result.ok_or_else(|| "Sidecar exited without a result.".into())
+    let stderr = stderr_thread.join().unwrap_or_default();
+    if let Some(e) = error { return Err(format!("{e}{}", stderr_tail(&stderr))); }
+    result.ok_or_else(|| format!("Sidecar exited without a result.{}", stderr_tail(&stderr)))
 }
 
 #[tauri::command]
@@ -184,12 +265,11 @@ fn open_report(path: String) -> Result<Value, String> {
     Ok(json!({"opened": path}))
 }
 
-fn sidecar_path(app: &tauri::AppHandle) -> std::path::PathBuf {
-    if let Ok(p) = std::env::var("AI_QA_SIDECAR") { return p.into(); }
-    // Dev: tauri-app/sidecar/audit_sidecar.py ; packaged: bundled resource.
-    let dev = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../sidecar/audit_sidecar.py");
-    if dev.exists() { return dev; }
-    app.path().resource_dir().map(|d| d.join("sidecar/audit_sidecar.py")).unwrap_or(dev)
+/// Dev-only sidecar entry (source tree). Packaged builds use the
+/// bundled externalBin binary via `sidecar_command`; there is no
+/// packaged loose-script path.
+fn dev_sidecar_script() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../sidecar/main.py")
 }
 
 /// Run Python audit engine sidecar (source of truth), stream progress as
@@ -198,29 +278,24 @@ fn sidecar_path(app: &tauri::AppHandle) -> std::path::PathBuf {
 async fn run_audit(app: tauri::AppHandle, state: State<'_, AppState>,
                    url: String, preset: String, max_pages: Option<u32>) -> Result<Value, String> {
     // Bundled sidecar first (no system Python needed); dev fallback only.
-    let mut cmd = match sidecar_binary_path(&app) {
-        Some(bin) => { let mut c = Command::new(bin); c.arg("--legacy"); c }
-        None => {
-            let python = std::env::var("AI_QA_PYTHON").unwrap_or_else(|_| {
-                if cfg!(windows) { "python".into() } else { "python3".into() } });
-            let script = sidecar_path(&app);
-            if !script.exists() {
-                return Err("Anexo sidecar is missing from this package and no Python fallback was found. Reinstall Anexo from the official release, or install Python 3.11+ and Playwright (see Capabilities → System check).".into());
-            }
-            let mut c = Command::new(&python); c.arg(&script); c
-        }
-    };
-    if anexo_core::deps::find_browser().is_none() {
-        return Err("No Chrome / Edge / Brave / Arc / Chromium browser found. Install Google Chrome (google.com/chrome) or Microsoft Edge, then run again — Anexo uses your installed browser and never downloads one.".into());
-    }
+    let mut cmd = sidecar_command(&app)?;
+    // The exact browser the dependency check verifies is the one
+    // Playwright launches: pass its path through ANEXO_BROWSER, which
+    // auditor.playwright_extras uses as executable_path. No browser
+    // is an clear stop here, never a hunt for a downloaded Chromium.
+    let (browser_name, browser_path) = anexo_core::deps::find_browser()
+        .ok_or_else(|| "No Chrome / Edge / Brave / Arc / Chromium browser found. Install Google Chrome (google.com/chrome) or Microsoft Edge, then run again — Anexo uses your installed browser and never downloads one.".to_string())?;
+    cmd.env("ANEXO_BROWSER", &browser_path);
     let mut child = cmd
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|e| format!("Could not start Anexo sidecar: {e}"))?;
+    let stderr_thread = drain_stderr(&mut child);
     *state.child_pid.lock().unwrap() = Some(child.id());
     let req = json!({"url": url, "preset": preset, "max_pages": max_pages});
     child.stdin.take().unwrap().write_all(format!("{req}\n").as_bytes()).map_err(|e| e.to_string())?;
     let stdout = child.stdout.take().unwrap();
     let mut result: Option<Value> = None;
+    let mut error: Option<String> = None;
     for line in BufReader::new(stdout).lines() {
         let line = line.map_err(|e| e.to_string())?;
         let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
@@ -234,13 +309,22 @@ async fn run_audit(app: tauri::AppHandle, state: State<'_, AppState>,
                 let _ = app.emit(ai_qa_core::events::TELEMETRY_DELTA, &v);
             }
             Some("result") => result = Some(v["result"].clone()),
-            Some("error") => return Err(v["message"].as_str().unwrap_or("Audit failed").into()),
+            Some("error") => error = Some(v["message"].as_str().unwrap_or("Audit failed").to_string()),
             _ => {}
         }
     }
     let status = child.wait().map_err(|e| e.to_string())?;
     *state.child_pid.lock().unwrap() = None;
-    result.ok_or_else(|| format!("Audit sidecar exited ({status}) without a result."))
+    let stderr = stderr_thread.join().unwrap_or_default();
+    if let Some(e) = error { return Err(format!("{e}{}", stderr_tail(&stderr))); }
+    let mut result = result.ok_or_else(||
+        format!("Audit sidecar exited ({status}) without a result.{}", stderr_tail(&stderr)))?;
+    if let Some(obj) = result.as_object_mut() {
+        obj.insert("browser_verified".into(), json!({
+            "name": browser_name, "path": browser_path.to_string_lossy(),
+            "env": "ANEXO_BROWSER"}));
+    }
+    Ok(result)
 }
 
 #[tauri::command]
@@ -248,20 +332,84 @@ fn dependency_check(app: tauri::AppHandle) -> Value {
     let dev = sidecar_binary_path(&app);
     let deps = anexo_core::deps::dependency_check(dev.as_deref());
     let ready = anexo_core::deps::web_capture_ready(&deps);
+    // Same find_browser() run_audit passes to the sidecar as
+    // ANEXO_BROWSER: what is verified here is what Playwright launches.
+    let browser = match anexo_core::deps::find_browser() {
+        Some((name, path)) => json!({"name": name,
+            "path": path.to_string_lossy(), "env": "ANEXO_BROWSER",
+            "note": "This exact path is passed to the sidecar and launched via Playwright executable_path."}),
+        None => Value::Null,
+    };
     json!({"web_capture_ready": ready, "os": std::env::consts::OS,
+        "browser": browser,
         "deps": deps.iter().map(|d| json!({"id": d.id, "name": d.name, "status": d.status,
             "bundled": d.bundled, "detail": d.detail, "required_for": d.required_for,
             "install": d.install})).collect::<Vec<_>>()})
 }
 
+/// Pick the dev sidecar binary for this arch from `binaries/` entries.
+/// Pure for tests: ignores placeholders/other files, prefers a name
+/// containing the host arch (stale other-arch builds must not win).
+fn pick_sidecar_candidate(paths: Vec<std::path::PathBuf>, arch: &str)
+    -> Option<std::path::PathBuf> {
+    let mut candidates: Vec<std::path::PathBuf> = paths.into_iter()
+        .filter(|p| p.file_name()
+            .map(|n| n.to_string_lossy().starts_with("anexo-sidecar"))
+            .unwrap_or(false))
+        .collect();
+    candidates.sort_by_key(|p| {
+        let name = p.file_name().map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        (!name.contains(arch), name)
+    });
+    candidates.into_iter().next()
+}
+
 /// Bundled sidecar binary (Tauri externalBin, beside the executable);
 /// dev fallback: src-tauri/binaries/anexo-sidecar-<host-triple>.
 fn sidecar_binary_path(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
+    let _ = app;
     if let Some(p) = anexo_core::deps::bundled_sidecar() { return Some(p); }
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("binaries");
-    std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path())
-        .find(|p| p.file_name().map(|n| n.to_string_lossy().starts_with("anexo-sidecar")).unwrap_or(false))
-        .or_else(|| { let _ = app; None })
+    let entries: Vec<std::path::PathBuf> = std::fs::read_dir(dir).ok()?
+        .flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+    pick_sidecar_candidate(entries, std::env::consts::ARCH)
+}
+
+#[cfg(test)]
+mod packaging_tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn pick_sidecar_prefers_host_arch_and_ignores_placeholders() {
+        let paths = vec![
+            PathBuf::from("binaries/.gitkeep"),
+            PathBuf::from("binaries/anexo-sidecar-aarch64-apple-darwin"),
+            PathBuf::from("binaries/anexo-sidecar-x86_64-unknown-linux-gnu"),
+            PathBuf::from("binaries/README.md"),
+        ];
+        assert_eq!(pick_sidecar_candidate(paths.clone(), "x86_64"),
+            Some(PathBuf::from("binaries/anexo-sidecar-x86_64-unknown-linux-gnu")));
+        assert_eq!(pick_sidecar_candidate(paths, "aarch64"),
+            Some(PathBuf::from("binaries/anexo-sidecar-aarch64-apple-darwin")));
+        assert_eq!(pick_sidecar_candidate(vec![PathBuf::from("binaries/.gitkeep")], "x86_64"),
+            None);
+    }
+
+    #[test]
+    fn python_script_detection() {
+        assert!(is_python_script(&PathBuf::from("sidecar/main.py")));
+        assert!(!is_python_script(&PathBuf::from("anexo-sidecar.exe")));
+        assert!(!is_python_script(&PathBuf::from("anexo-sidecar")));
+    }
+
+    #[test]
+    fn stderr_tail_truncates_and_omits_empty() {
+        assert_eq!(stderr_tail("  \n"), "");
+        assert_eq!(stderr_tail("boom"), " Sidecar stderr: boom");
+        assert!(stderr_tail(&"x".repeat(2000)).len() < 600);
+    }
 }
 
 #[tauri::command]

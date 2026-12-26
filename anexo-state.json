@@ -16,7 +16,7 @@
     "M1": {
       "status": "verified",
       "verified_at": "2026-12-24",
-      "notes": "anexo-core 51 tests pass; ring/drain/EWMA in telemetry crate; honest std-only, no rusqlite/rmcp crates"
+      "notes": "anexo-core 51 tests pass; ring/drain/EWMA in telemetry crate; std-only, no rusqlite/rmcp crates"
     },
     "M2": {
       "status": "verified",
@@ -36,7 +36,7 @@
     "M5": {
       "status": "verified",
       "verified_at": "2026-12-24",
-      "notes": "BYOK configs/redacted preview/heuristic + Slack/Teams/Linear/GitHub payload builders, https honest error (no TLS crate)"
+      "notes": "BYOK configs/redacted preview/heuristic + Slack/Teams/Linear/GitHub payload builders, https clear error (no TLS crate)"
     },
     "M6": {
       "status": "verified",

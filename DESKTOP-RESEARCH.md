@@ -39,7 +39,7 @@ then a release job attaches them to the GitHub Release [5].
   each run, breaks under sandbox signing) [12].
 - Either way the bundle is not source protection; bytecode can be extracted.
 
-### Signing, SmartScreen, Gatekeeper (the honest part)
+### Signing, SmartScreen, Gatekeeper (the details)
 
 No packaging tool removes OS warnings by itself — only paid identity does:
 
@@ -100,7 +100,7 @@ Google's CWV are field metrics from real Chrome users (CrUX, 75th percentile,
 real Chrome; even it cannot measure INP (no interaction) and reports Total
 Blocking Time as a proxy [23][25]. A stdlib HTTP auditor has no browser, no
 layout, no JS execution — so it **cannot measure LCP, CLS, INP, FCP or TBT**,
-and must never label its numbers as Core Web Vitals. What it can do honestly
+and must never label its numbers as Core Web Vitals. What it can do
 is measure the *causes* that are visible over HTTP and label them as risk
 indicators, then deep-link the user to PageSpeed Insights for the real
 lab/field numbers.
@@ -121,10 +121,10 @@ Web fonts commonly hurt both LCP (invisible text) and CLS (swap reflow)
   `preconnect` to font origins (e.g. `fonts.gstatic.com`) [27].
 - Font files return 200, correct content type, long cache headers; broken
   font URLs are a real bug class.
-- Note honestly: actual FOIT/FOUT/CLS impact needs a browser; we report the
+- Note clearly: actual FOIT/FOUT/CLS impact needs a browser; we report the
   configuration risk, not the shift.
 
-### Performance (static causes, honestly labelled)
+### Performance (static causes, clearly labelled)
 
 - TTFB and total HTML time (DNS/TCP/TLS timings are measurable with stdlib
   sockets); redirect chains before first byte.
@@ -181,7 +181,7 @@ tag, artifacts attached to the GitHub Release.**
   *System Settings → Privacy & Security → Open Anyway* [13][15]; Linux —
   extract, `chmod +x`, run. State plainly: "unsigned open-source build;
   warnings are expected; source and build logs are public on GitHub."
-- Honest limits to print in the app/report: static HTTP audit, no JS
+- Known limits to print in the app/report: static HTTP audit, no JS
   rendering, no true LCP/CLS/INP — performance section shows causes
   (weight, blocking files, TTFB, fonts) and links to PageSpeed Insights for
   measured CWV [24][25].

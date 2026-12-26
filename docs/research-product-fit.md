@@ -86,11 +86,11 @@ Legend: **Build (translated)** = real customer value in audit form · **Later/co
 ### 4.2 Log collection & indexing — **Build only the audit-run slice; reject production log ingestion**
 - Production log collection means SDKs/agents on customer infrastructure, ingestion pipelines, indexing/storage costs, retention, PII/privacy exposure, and competing with Sentry/Datadog. Owners will not install it; Md should not operate it.
 - The valuable slice: **during the audit crawl** (Playwright/Chromium), capture console errors, failed network requests, HTTP 4xx/5xx, mixed content, and slow resources per page; group duplicates; attach them to findings as evidence. This is "the logs of our visit," collected with zero customer setup. It directly strengthens the "bugs" claim in the pitch and produces screenshots/traces owners believe.
-- A simple in-app run log (what was crawled, skipped, timed out, and why) also builds trust in coverage honesty — already a stated product principle.
+- A simple in-app run log (what was crawled, skipped, timed out, and why) also builds trust in coverage reporting — already a stated product principle.
 
 ### 4.3 Memory-leak detection — **Reject (keep one narrow performance hint)**
 - True leak detection needs heap snapshots over a long session in a controlled browser — DevTools territory, meaningless to an owner, and flaky to automate across arbitrary sites.
-- The owner-shaped version: flag pages that are abnormally heavy, keep growing, or jank/freeze on a mid-range phone profile, expressed as "this page may freeze on customers' phones" with the heaviest scripts named. That is a performance finding, not a leak detector. Do not market "memory leak detection" — it promises developer-grade proof the tool cannot honestly deliver, and unsupported checks must never be marked passed.
+- The owner-shaped version: flag pages that are abnormally heavy, keep growing, or jank/freeze on a mid-range phone profile, expressed as "this page may freeze on customers' phones" with the heaviest scripts named. That is a performance finding, not a leak detector. Do not market "memory leak detection" — it promises developer-grade proof the tool cannot reliably deliver, and unsupported checks must never be marked passed.
 
 ### 4.4 Real-time variable tracking — **Reject outright**
 - Requires instrumentation of the customer's running code, source access, and a live session. It is the defining feature of a debugger and has no audit translation. It also creates severe security/privacy liability (watching live user data) for zero willingness to pay from owners.
@@ -101,7 +101,7 @@ Legend: **Build (translated)** = real customer value in audit form · **Later/co
 
 ### 4.6 Heuristic AI anomaly detection — **Build, renamed: regression & priority detection**
 - ML anomaly detection on telemetry needs telemetry, baselines, and tolerance for false positives. False alarms destroy trust with owners faster than missed issues.
-- The valuable, honest version is deterministic comparison between runs, which the product's fingerprint/lifecycle work already foundations: new broken pages, score drops, issues that regressed after being fixed, pages that disappeared, certificate/redirect changes, and "this broke since last month" alerts. Weight by page importance (homepage, contact, product, pricing; Search Console clicks if the customer connects it) so the alert says what it costs, not just what changed.
+- The valuable, clear version is deterministic comparison between runs, which the product's fingerprint/lifecycle work already foundations: new broken pages, score drops, issues that regressed after being fixed, pages that disappeared, certificate/redirect changes, and "this broke since last month" alerts. Weight by page importance (homepage, contact, product, pricing; Search Console clicks if the customer connects it) so the alert says what it costs, not just what changed.
 - This is also the feature that makes ₹2,999/mo monitoring real: a recurring audit earns its keep on the *difference*, not on repeating the same 900 warnings monthly.
 
 ### 4.7 BYOK LLM copilot — **Build conditionally; BYOK is for agencies/devs, not owners**
@@ -144,7 +144,7 @@ Scores 1–5. Value = impact on conversion to ₹4,999, retention at ₹2,999/mo
 | 4 | Fix packs + developer handoff text per finding/platform | 5 | 2 | Build v0.9 |
 | 5 | Recheck diff polish: fixed/new/regressed, before/after score | 5 | 2 | Build v0.9 (foundations exist) |
 | 6 | Regression/anomaly alerts between runs (deterministic) | 5 | 3 | Build v1.0 with scheduling |
-| 7 | Scheduled monitoring + explained email/WhatsApp alerts (hosted runner) | 5 | 4 | Build v1.0 — required to sell monitoring honestly |
+| 7 | Scheduled monitoring + explained email/WhatsApp alerts (hosted runner) | 5 | 4 | Build v1.0 — required to sell monitoring |
 | 8 | LLM explainer/copilot, managed in paid tiers; BYOK optional for pro/agency | 4 | 3 | Build v1.0, evidence-grounded |
 | 9 | PageSpeed field data + Search Console weighting | 4 | 3 | Build v1.0 |
 | 10 | GEO/AEO + India business checks expansion | 4 | 2 | Build v0.9/v1.0 |
@@ -152,7 +152,7 @@ Scores 1–5. Value = impact on conversion to ₹4,999, retention at ₹2,999/mo
 | 12 | Customer-approved patch export (diff/PR, admin checklist) | 4 | 4 | Later, only with backup/rollback design |
 | 13 | White-label agency reports + BYOK | 3 | 3 | Later, if agency demand appears |
 | 14 | Audit-run log viewer (crawl/console/network per run) | 3 | 2 | Build v0.9 as evidence UI |
-| 15 | Page-freeze/heavy-script hint ("memory" translation) | 2 | 2 | Optional v1.0, honest wording only |
+| 15 | Page-freeze/heavy-script hint ("memory" translation) | 2 | 2 | Optional v1.0, clear wording only |
 | 16 | Production log collection/indexing | 1 | 5 | Reject — Sentry's game, SDK + infra + privacy |
 | 17 | Memory-leak detection (heap analysis) | 1 | 5 | Reject — DevTools is free |
 | 18 | Flame-graph UI | 1 | 4 | Reject — unreadable to owners |
@@ -172,10 +172,10 @@ Goal: an owner who runs the free tool receives something so clear and credible t
 - Report upgrade: one-page owner summary (top 5 fixes, business impact), full detail behind it, PDF export + shareable file; fix packs and developer-handoff text per finding.
 - Recheck story: run comparison front and centre — fixed / new / regressed — with score movement.
 - GEO/AEO + India checks (WhatsApp, UPI/policy pages, ₹ pricing, GBP basics) as named sections owners recognise.
-- Audit-run log/evidence view; coverage honesty retained (skipped ≠ passed).
+- Audit-run log/evidence view; coverage reporting retained (skipped ≠ passed).
 - Explicitly **not** in v0.9: any rewrite, DAP, log ingestion, variable tracking, heap analysis, autonomous patching.
 
-### v1.0 — "Monitoring business" (make ₹2,999/mo honest and renewable)
+### v1.0 — "Monitoring business" (make ₹2,999/mo sustainable and renewable)
 Goal: recurring revenue that does not depend on Md manually re-running a desktop app.
 - Small hosted scheduler/runner for paying monitoring customers (the desktop app remains the free/audit client; monitoring runs in the cloud). This is the only justified "web platform" work, and it is a runner + alerts + report links, not a debugger.
 - Regression/anomaly detection between runs with explained alerts (email first, WhatsApp where permitted): what broke, since when, business impact, next step.
