@@ -9,7 +9,7 @@ on:
       release_tag:
         description: "Existing release tag to attach assets to (e.g. v1.0.0)"
         required: false
-        default: "v1.0.0"
+        default: "v1.1.0"
   push:
     tags: ["v*"]
 permissions:
@@ -46,11 +46,11 @@ jobs:
         run: |
           set -x
           TAG="${{ inputs.release_tag || github.ref_name }}"
-          TITLE="Anexo ${TAG} — Agentic Debugging Workspace"
+          TITLE="Anexo v1.1.0 — Packaging & Reliability Update"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "$TITLE" --notes-file docs/RELEASE-v1.0.0.md
+            gh release edit "$TAG" --title "$TITLE" --notes-file docs/RELEASE-NOTES-v1.1.0.md
           else
-            gh release create "$TAG" --title "$TITLE" --notes-file docs/RELEASE-v1.0.0.md
+            gh release create "$TAG" --title "$TITLE" --notes-file docs/RELEASE-NOTES-v1.1.0.md
           fi
           for a in AI-QA-Agent-Windows.zip AI-QA-Agent-Linux.tar.gz AI-QA-Agent-macOS-Intel.zip AI-QA-Agent-macOS-AppleSilicon.zip; do
             gh release delete-asset "$TAG" "$a" --yes 2>/dev/null || true
@@ -82,9 +82,12 @@ jobs:
       - name: Generate bundle icons (binaries not in git)
         shell: bash
         run: python tauri-app/scripts/generate-icons.py
-      - name: Build Python sidecar
+      - name: Build Python sidecar (via anexo-sidecar.spec)
         shell: bash
         run: bash tauri-app/sidecar/build-sidecar.sh
+      - name: Packaged sidecar smoke test
+        shell: bash
+        run: python tauri-app/sidecar/packaged_smoke.py --sidecar "$(ls tauri-app/src-tauri/binaries/anexo-sidecar-* | head -n 1)" --allow-no-browser
       - name: Build Tauri app
         shell: bash
         run: cd tauri-app && npm ci && npm run tauri build
