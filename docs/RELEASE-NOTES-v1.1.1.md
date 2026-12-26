@@ -22,6 +22,11 @@ hit any of the three problems below, this is the update for you.
   preloaded PNG, the splash paints instantly, and startup
   dependency/provider checks run in the background instead of
   blocking the first screen.
+- **Missing minimize / maximize / close buttons** — Windows now
+  uses the native title bar with all three controls; macOS
+  traffic lights and Linux native controls checked in the same
+  pass (window chrome, logo, reports path and boot audited on
+  all platforms, not only Windows).
 - **Windows install experience** — the NSIS installer is now the
   promoted path (per-user, no admin prompt); the MSI remains in
   the zip for enterprise deployment.

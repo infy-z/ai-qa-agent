@@ -10,6 +10,8 @@ Windows testing of v1.1.0. Release notes:
   exports and workspace DB now write to per-user app data
   (`%APPDATA%\com.fyntirix.anexo\` on Windows), never the install
   folder; legacy reports migrated copy-only
+- **Fixed missing window buttons:** native minimize/maximize/
+  close on Windows; macOS/Linux controls verified same pass
 - **Fixed boot logo:** final logo as small preloaded PNG, instant
   splash, startup checks in background
 - **Windows signing prepared:** CI signing hooks (SignPath first,

@@ -32,6 +32,9 @@ A focused fix release from real Windows testing of v1.1.0:
 - **Fixed: broken, slow boot logo** — the final logo now ships as a
   small preloaded PNG, the splash paints instantly, and startup
   checks run in the background instead of blocking the first screen.
+- **Fixed: missing window buttons** — minimize, maximize and
+  close are back on Windows (native title bar); macOS traffic
+  lights and Linux native controls verified in the same pass.
 - **Windows signing, prepared** — CI signing hooks and a full
   [signing guide](docs/SIGNING.md) are in place. Builds are still
   unsigned in v1.1.1, so SmartScreen may show "Windows protected
