@@ -45,7 +45,7 @@ if str(ROOT) not in sys.path:
 
 PROTOCOL_V = 1
 SIDECAR_NAME = "anexo-sidecar"
-SIDECAR_VERSION = "1.1.0"
+SIDECAR_VERSION = "1.1.1"
 EVENT_TYPES = ("ready", "progress", "log", "network", "exception",
                "screenshot", "page_state", "memory_delta", "error", "done")
 COMMANDS = ("healthcheck", "discover_browsers", "start_url_run",
@@ -136,6 +136,53 @@ def _redact(text):
         return str(text)
 
 
+# ------------------------------------------------------------ app paths
+def _resolve_run_paths(args, url):
+    """Explicit absolute (out_dir, store_path) for a run.
+
+    Bug3 (WinError 5 'reports'): the installed app's cwd is its
+    read-only install folder, so a missing or relative output path
+    must NEVER reach the engine as-is. The Rust shell passes
+    ``app_data_dir``/``out_dir``/``store_path`` explicitly; anything
+    missing or relative here is re-rooted under per-user app-data
+    (``%APPDATA%\\com.fyntirix.anexo`` on Windows, equivalents on
+    macOS/Linux — see ai_qa.app_paths), directories are created,
+    and pre-fix legacy data is migrated across (copied, originals
+    kept). Absolute caller paths (tests, smoke) are kept as-is.
+    """
+    from ai_qa import app_paths
+    base = args.get("app_data_dir")
+    raw_out = args.get("out_dir") or args.get("output_dir")
+    raw_store = args.get("store_path")
+    domain = urlparse(url if "://" in url else f"https://{url}").netloc \
+        or "local-file"
+    out_dir = app_paths.resolve_output_dir(raw_out, domain, base)
+    store_path = app_paths.resolve_store_path(raw_store, base)
+    uses_app_data = bool(base or os.environ.get(
+        app_paths.ENV_OVERRIDE)) or not (
+            raw_out and Path(raw_out).expanduser().is_absolute()
+            and raw_store
+            and Path(raw_store).expanduser().is_absolute())
+    if uses_app_data:
+        app_paths.migrate_legacy(base)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    store_path.parent.mkdir(parents=True, exist_ok=True)
+    return str(out_dir), str(store_path)
+
+
+def _resolve_store_path(args):
+    """Explicit absolute workspace-DB path for list_projects."""
+    from ai_qa import app_paths
+    base = args.get("app_data_dir")
+    raw_store = args.get("store_path")
+    store_path = app_paths.resolve_store_path(raw_store, base)
+    if base or not (raw_store
+                    and Path(raw_store).expanduser().is_absolute()):
+        app_paths.migrate_legacy(base)
+    store_path.parent.mkdir(parents=True, exist_ok=True)
+    return str(store_path)
+
+
 # ------------------------------------------------------------- discovery
 _BROWSER_CANDIDATES = {
     "darwin": [
@@ -210,8 +257,15 @@ def playwright_available():
 
 def healthcheck_payload():
     browsers = discover_browsers()
+    try:
+        from ai_qa import app_paths
+        paths = {"app_data_dir": str(app_paths.app_data_dir()),
+                 "reports_dir": str(app_paths.reports_dir()),
+                 "store_path": str(app_paths.default_store_path())}
+    except Exception:
+        paths = {}
     return {"status": "ok", "v": PROTOCOL_V, "sidecar": SIDECAR_NAME,
-            "version": SIDECAR_VERSION,
+            "version": SIDECAR_VERSION, **paths,
             "python": platform.python_version(),
             "platform": platform.system().lower(),
             "arch": platform.machine(),
@@ -327,7 +381,7 @@ class Sidecar:
     def _list_projects(self, args, request_id):
         try:
             from ai_qa.persistence import Store
-            store = Store(args.get("store_path") or None)
+            store = Store(_resolve_store_path(args))
             try:
                 projects = store.list_projects()
                 for proj in projects:
@@ -386,16 +440,21 @@ class Sidecar:
                 payload["request_id"] = request_id
             self._emit("progress", payload, run_id=run_id)
 
+        out_dir = None
         try:
             import auditor
+            # Explicit absolute app-data paths, always (Bug3): a
+            # missing/relative out_dir would resolve against the
+            # installed app's read-only cwd and die with WinError 5.
+            out_dir, store_path = _resolve_run_paths(args, url)
             result = auditor.run_audit(
                 url, preset=args.get("preset", "Standard"),
                 max_pages=args.get("max_pages"),
                 max_links=args.get("max_links"),
-                out_dir=args.get("out_dir"),
+                out_dir=out_dir,
                 progress_callback=progress,
                 project={"name": args.get("project") or url, "url": url},
-                store_path=args.get("store_path"),
+                store_path=store_path,
                 cancel_event=cancel_event)
         except Exception as exc:
             code = "cancelled" if cancel_event.is_set() else "run_failed"
@@ -407,6 +466,7 @@ class Sidecar:
 
         result = scrub_forbidden(result)
         result["debug_focus"] = True
+        result["output_dir"] = out_dir
         snapshot = ring.snapshot()
         result["telemetry"] = {
             "log_events": ring.snapshot(limit=200),
@@ -694,7 +754,7 @@ def legacy_main(stdin=None, stdout=None):
         return 2
     if req.get("action") == "list_projects":
         from ai_qa.persistence import Store
-        store = Store(req.get("store_path") or None)
+        store = Store(_resolve_store_path(req))
         try:
             projects = store.list_projects()
             for proj in projects:
@@ -721,17 +781,21 @@ def legacy_main(stdin=None, stdout=None):
                      "fraction": fraction})
 
     try:
+        # Explicit absolute app-data paths, always (Bug3 WinError 5):
+        # this legacy protocol is what the Rust shell spawns today.
+        out_dir, store_path = _resolve_run_paths(req, url)
         result = auditor.run_audit(
             url, preset=req.get("preset", "Standard"),
             max_pages=req.get("max_pages"), max_links=req.get("max_links"),
-            out_dir=req.get("out_dir"), progress_callback=progress,
+            out_dir=out_dir, progress_callback=progress,
             project={"name": req.get("project") or url, "url": url},
-            store_path=req.get("store_path"))
+            store_path=store_path)
     except Exception as exc:
         legacy_emit({"type": "error", "message": str(exc)})
         return 2
     result = scrub_forbidden(result)
     result["debug_focus"] = True
+    result["output_dir"] = out_dir
     result["telemetry"] = {
         "log_events": ring.snapshot(limit=200),
         "clusters": telemetry.cluster_logs(

@@ -1,4 +1,4 @@
-export const PRODUCT = { name: "Anexo - Debug Agent", shortName: "Anexo", tagline: "Local-first AI debugging for websites, web applications and software", version: "1.1.0", creator: "Md Zahid", studio: "Fyntirix" } as const;
+export const PRODUCT = { name: "Anexo - Debug Agent", shortName: "Anexo", tagline: "Local-first AI debugging for websites, web applications and software", version: "1.1.1", creator: "Md Zahid", studio: "Fyntirix" } as const;
 /** Obsidian 8-screen flow (DESIGN_SYSTEM.md): Boot, then seven working screens. */
 export const SCREENS = ["Launchpad", "Diagnostics", "Telemetry", "Reports", "Capabilities", "About"] as const;
 export type Screen = (typeof SCREENS)[number];

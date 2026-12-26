@@ -12,6 +12,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import app_paths
 from .contracts import fingerprint
 from .rules import filter_legacy_issues, is_legacy_issue
 from .telemetry import redact_value
@@ -42,13 +43,24 @@ def _now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def default_store_path():
-    return Path.home() / "AI-QA-Agent-Reports" / "workspace.db"
+def default_store_path(base=None):
+    """Workspace DB inside per-user app-data (never cwd-relative,
+    never the install dir — see app_paths, Bug3 WinError 5)."""
+    return app_paths.default_store_path(base)
 
 
 class Store:
     def __init__(self, path=None):
-        self.path = Path(path) if path else default_store_path()
+        if path:
+            # A relative path from an older caller is re-rooted under
+            # app-data, not resolved against a possibly read-only cwd.
+            self.path = app_paths.resolve_store_path(path)
+        else:
+            # First use of the new location: copy any pre-fix
+            # ~/AI-QA-Agent-Reports/workspace.db across (original
+            # left in place) so history survives the move.
+            app_paths.migrate_legacy()
+            self.path = default_store_path()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(self.path))
         self.db.row_factory = sqlite3.Row

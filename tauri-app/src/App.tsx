@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { runAudit, analyzeIssues, cancelAudit, listProjects, exportReport, openReport, getProviders, inTauri, startLocalServers, runSoftware, tailLog, dependencyCheck, missingRequired, type DependencyReport } from "./api";
 import { CATEGORIES, CONTACT, MODES, PRODUCT, SCREENS, type AuditResult, type Issue, type ModeId, type Screen } from "./types";
 import Logs from "./components/Logs/Logs";
@@ -11,6 +11,14 @@ const ICONS: Record<Screen, string> = {
   Launchpad: "⌂", Diagnostics: "◎", Telemetry: "≋", Reports: "▤", Capabilities: "⬡", About: "ⓘ",
 };
 const STAGES = ["Connect & Capture", "Analyse Findings", "Root-Cause Links", "Report"];
+/* Bundled logo: 176px PNG in public/assets (Vite copies it to dist/assets).
+   PNG because WebKitGTK on Linux often has no WebP decoder — the old
+   1600px /anexo-logo.webp rendered as a broken-image icon there and was
+   slow to decode everywhere. Preloaded from index.html, so every use
+   below is a cache hit. onError hides the box instead of ever showing
+   a broken-image glyph. */
+const LOGO_SRC = "/assets/anexo-logo.png";
+const hideBrokenLogo = (e: SyntheticEvent<HTMLImageElement>) => { e.currentTarget.style.visibility = "hidden"; };
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const modKey = () => (isMac() ? "⌘" : "Ctrl+");
 const copy = (text: string) => navigator.clipboard?.writeText(text).catch(() => {});
@@ -42,25 +50,39 @@ export default function App() {
   const [deps, setDeps] = useState<DependencyReport | null>(null);
   const [reportOpts, setReportOpts] = useState({ findings: true, evidence: true, code: true, redact: true });
   const bootRef = useRef(false);
+  const projectsFreshRef = useRef(false);
 
-  /* Screen 0 — Boot: real startup handshake, no artificial timer. The panel
-     leaves as soon as the workspace + provider probes settle. */
+  /* Screen 0 — Boot: real startup handshake, no artificial timer.
+     Only the workspace open gates the Launchpad. The dependency check
+     spawns the bundled sidecar (--healthcheck) and system-Python probes
+     — seconds on a cold start — so it (and the provider probe) run in
+     the background and update the banner / Capabilities when they
+     settle, instead of holding the boot screen hostage. */
   const boot = useCallback(async () => {
     setBootError("");
     setBootLines([inTauri() ? "Rust core connected" : "Browser preview — desktop core not attached", "Opening local workspace (SQLite)…"]);
+    void dependencyCheck().then(setDeps).catch(() => {});
+    void getProviders().catch(() => []);
     try {
-      const [proj, depReport] = await Promise.all([listProjects(), dependencyCheck().catch(() => null), getProviders().catch(() => [])]);
-      setDeps(depReport);
+      const proj = await listProjects();
       setProjects(proj.projects ?? []);
-      setBootLines(l => [...l, "Workspace ready", "AI providers loaded (BYOK key store + preview; sending in v1.2)", "Local endpoints available: OTLP 127.0.0.1:4318 · MCP 127.0.0.1:4319 (start with a Logs/Software session)", depReport ? (depReport.web_capture_ready ? "System check: sidecar + browser ready" : "System check: something needed for web capture is missing — see banner") : "System check unavailable"]);
+      projectsFreshRef.current = true;
+      setBootLines(l => [...l, "Workspace ready"]);
       setBooted(true);
     } catch (e: any) {
       setBootError(String(e?.message ?? e));
     }
   }, []);
-  useEffect(() => { if (!bootRef.current) { bootRef.current = true; void boot(); } }, [boot]);
   useEffect(() => {
-    if (screen === "Launchpad" && booted) listProjects().then(r => setProjects(r.projects ?? [])).catch(() => {});
+    /* Hand over from the pre-React splash in index.html. */
+    document.getElementById("boot-splash")?.remove();
+    if (!bootRef.current) { bootRef.current = true; void boot(); }
+  }, [boot]);
+  useEffect(() => {
+    if (screen !== "Launchpad" || !booted) return;
+    /* Boot just loaded projects — don't immediately re-fetch them. */
+    if (projectsFreshRef.current) { projectsFreshRef.current = false; return; }
+    listProjects().then(r => setProjects(r.projects ?? [])).catch(() => {});
   }, [screen, booted, result]);
 
   const counts = useMemo(() => Object.fromEntries(CATEGORIES.map(c =>
@@ -117,7 +139,7 @@ export default function App() {
 
   if (!booted) return (
     <div className="boot" role="status" aria-label="Anexo is starting">
-      <img className="boot-logo" src="/anexo-logo.webp" alt="" width={72} height={72} />
+      <img className="boot-logo" src={LOGO_SRC} alt="" width={72} height={72} fetchPriority="high" decoding="async" onError={hideBrokenLogo} />
       <h1>{PRODUCT.name}</h1>
       <p className="muted">{PRODUCT.tagline}</p>
       <div className="boot-bar"><span className={bootError ? "boot-fill err" : "boot-fill"} /></div>
@@ -134,7 +156,7 @@ export default function App() {
 
   return <div className="shell">
     <header className="titlebar">
-      <div className="title-brand"><img src="/anexo-logo.webp" alt="" width={22} height={22} />
+      <div className="title-brand"><img src={LOGO_SRC} alt="" width={22} height={22} decoding="async" onError={hideBrokenLogo} />
         <b>Anexo</b><span className="muted">Debug Agent</span><span className="pill">v{PRODUCT.version}</span></div>
       <div className="title-target mono">{running ? progress || "Session running…" : result ? `${result.final_url} · health ${result.score}/100` : "No active session"}</div>
       <div className="row tight">
@@ -355,7 +377,7 @@ export default function App() {
       </>}
 
       {screen === "About" && <section className="card about">
-        <img src="/anexo-logo.webp" alt="Anexo logo" width={88} height={88} />
+        <img src={LOGO_SRC} alt="Anexo logo" width={88} height={88} loading="lazy" decoding="async" onError={hideBrokenLogo} />
         <h2>{PRODUCT.name} <span className="pill">v{PRODUCT.version}</span></h2>
         <p className="muted">{PRODUCT.tagline}. Local-first: capture, fingerprint grouping and heuristic root-cause linking happen on this machine. Preview (v1.2): live attach, BYOK sending, delivery, PDF/.debugpack, source maps, EWMA/Drain on live logs, bundled CLI.</p>
         <div className="grid cards3">
