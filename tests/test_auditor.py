@@ -216,11 +216,14 @@ class HeadingAndLinkTests(unittest.TestCase):
         parser = page(body="<h1>A</h1><h2>B</h2><h3>C</h3><h2>D</h2>")
         self.assertEqual(auditor.heading_order_issues(parser), [])
 
-    def test_internal_link_count(self):
-        parser = page(body="<a href='/a'>a</a><a href='https://e.com/b'>b</a>"
-                           "<a href='https://other.com/'>c</a>")
-        self.assertEqual(
-            auditor.internal_link_count(parser, "https://e.com/"), 2)
+    def test_no_legacy_marketing_categories(self):
+        # SEO/GEO/font scope is removed at source, not relabelled.
+        self.assertTrue(set(auditor.CATEGORIES).isdisjoint(
+            {"SEO", "GEO/AEO", "Fonts"}))
+        self.assertTrue(set(auditor.CATEGORY_CAPS).isdisjoint(
+            {"SEO", "GEO/AEO", "Fonts"}))
+        self.assertFalse(hasattr(auditor, "seo_checks"))
+        self.assertFalse(hasattr(auditor, "font_checks"))
 
 
 class ScoringAndEngineTests(unittest.TestCase):

@@ -2,7 +2,7 @@
 
 Blueprint: `AI-QA-Product-Blueprint.md` (Md, 2026-12-22). This document
 maps the actual repository to the blueprint, records the architecture
-decision, and states honestly what v0.7.0 implements vs what is roadmap.
+decision, and states what v0.7.0 implements vs what is roadmap.
 **Unsupported checks are never marked as passed** — they appear as
 skipped with a reason in every report's coverage section.
 
@@ -52,9 +52,9 @@ desktop_app.py      classic Tkinter fallback
 | §6 Verification/evidence/lifecycle/fingerprint | Deep detail only | ✅ ruleId/version, expected/observed, reproduction steps, fingerprint, lifecycle candidate/confirmed/intermittent/resolved/accepted/inconclusive, occurrence grouping | Screenshot/trace evidence store |
 | §7 Discovery/navigation | Crawl + broken links/anchors/redirects | ✅ + coverage/exclusions visible | Sitemap-vs-discovered diff view |
 | §7 Functional browser QA | Console errors if Playwright | ⚠️ unchanged, marked skipped when unavailable | Journeys, forms with test data (Phase 4) |
-| §7 Responsive/visual | Markup/CSS mobile checks | ⚠️ + coverage honesty | Viewport rendering, visual baselines (Phase 4) |
+| §7 Responsive/visual | Markup/CSS mobile checks | ⚠️ + coverage reporting | Viewport rendering, visual baselines (Phase 4) |
 | §7 Accessibility | Alt/labels/H1/buttons | ✅ + WCAG mapping, inline contrast, touch-target hints, placeholder-only labels, manual-review tasks | axe-core/browser checks, keyboard traversal |
-| §7 Performance | Static weight/blocking/compression/TTFB | ✅ + coverage/skipped CWV honesty | Lighthouse lab + field data connector |
+| §7 Performance | Static weight/blocking/compression/TTFB | ✅ + coverage/skipped CWV reporting | Lighthouse lab + field data connector |
 | §7 Technical SEO | Deep (v0.6) | ✅ + rule IDs, platform packs | Rendered-vs-server HTML diff |
 | §7 GEO/local | Schema/FAQ/llms.txt | ✅ unchanged + coverage | Citation monitoring via permitted sources (Phase 7) |
 | §7 Shopify/WordPress/Static/SPA | None | ✅ deterministic detection + static packs (product schema/cart link/variant hint; PHP warnings/generator/permalinks; relative assets/favicon; SPA empty-HTML warning) | Cart/checkout/variant journeys with test config (Phase 5) |
@@ -69,7 +69,7 @@ desktop_app.py      classic Tkinter fallback
 | §12 Roadmap phases | Phases 0–1 partial | ✅ Phase 0 + Phase 1 reliable audit + Phase 2 breadth foundations + Phase 3 recheck/lifecycle foundations + Phase 5 static platform packs | Phases 3 (scheduling/notifications), 4 (journeys), 6 (clean-machine install tests), 7 (AI search insights) |
 | §13 Quality gates | 61 unit tests | ✅ 73 tests incl. seeded-defect fixture recheck, persistence lifecycle, coverage, platform, presets | Browser matrix, benchmarks, e2e UI tests |
 
-## Limitations (honest)
+## Limitations
 
 - Static HTTP/HTML audit by default: no rendered DOM, no Core Web
   Vitals, no keyboard/screen-reader verification — all listed as

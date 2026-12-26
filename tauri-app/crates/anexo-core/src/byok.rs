@@ -1010,7 +1010,7 @@ fn rule_to_fix(r: &Rule) -> HeuristicFix {
 }
 
 /// Best offline fix for an error message / log line / finding text.
-/// Returns `None` honestly when nothing matches — caller can then offer
+/// Returns `None` when nothing matches — caller can then offer
 /// BYOK analysis instead of a made-up suggestion.
 pub fn heuristic_fix(text: &str) -> Option<HeuristicFix> {
     heuristic_fixes(text).into_iter().next()
@@ -1197,7 +1197,7 @@ mod tests {
         // Multiple matches, specific before generic status codes.
         let many = heuristic_fixes("HTTP 429 too many requests, then request timeout");
         assert!(many.len() >= 2 && many[0].id == "rate-limit");
-        // Honest None for the unknown.
+        // None for the unknown.
         assert!(heuristic_fix("the vibes are off today").is_none());
         // Every rule is fully populated.
         for f in heuristic_fixes("500 timeout cors 404 401 403 deadlock dns") {

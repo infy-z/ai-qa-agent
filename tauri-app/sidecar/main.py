@@ -45,7 +45,7 @@ if str(ROOT) not in sys.path:
 
 PROTOCOL_V = 1
 SIDECAR_NAME = "anexo-sidecar"
-SIDECAR_VERSION = "1.0.0"
+SIDECAR_VERSION = "1.1.0"
 EVENT_TYPES = ("ready", "progress", "log", "network", "exception",
                "screenshot", "page_state", "memory_delta", "error", "done")
 COMMANDS = ("healthcheck", "discover_browsers", "start_url_run",
@@ -472,7 +472,7 @@ class Sidecar:
             except Exception as exc:
                 log_stderr(f"playwright attach failed, CDP HTTP fallback: "
                            f"{exc}")
-        # Stdlib fallback: CDP HTTP discovery only. Honest about limits:
+        # Stdlib fallback: CDP HTTP discovery only. About its limits:
         # page_state lists targets; JS evaluation needs Playwright.
         try:
             targets = self._cdp_targets(endpoint)

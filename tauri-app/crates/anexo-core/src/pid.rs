@@ -1,6 +1,6 @@
 //! Minimal, std-only process inspection and process running.
 //!
-//! Honest scope: on Linux, process data is read directly from `/proc`.
+//! Scope: on Linux, process data is read directly from `/proc`.
 //! On other platforms std exposes no process-table API, so
 //! [`process_info`] / [`list_processes`] return
 //! [`io::ErrorKind::Unsupported`] rather than pretending (a later

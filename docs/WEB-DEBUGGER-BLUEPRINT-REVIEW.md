@@ -40,7 +40,7 @@ shell migration — **not Electron**.
 | Flame graph WebGL | Adapt translated | Owners need "slowest things" waterfall, Canvas/QPainter enough |
 | Heuristic AI: EWMA/z-score | Adapt ✅ implemented | Across recheck history = regression detection; never single-audit ML alarms |
 | Drain log clustering | Adapt ✅ implemented | Fingerprint normalisation first |
-| Root-cause DAG | Adapt with honest label | "Suspected/contributing", never causal proof |
+| Root-cause DAG | Adapt with clear label | "Suspected/contributing", never causal proof |
 | Fix templates | Adopt (already core) | Deep fix steps exist; grow fix packs |
 | BYOK LLM + keychain + redaction | Adopt next; redaction ✅ implemented | One OpenAI-compatible client covers OpenRouter/Ollama/llama.cpp/vLLM endpoints; keyring storage (signing needed for macOS Keychain ACL); managed key inside paid tiers, BYOK for agencies |
 | Tool sandbox read-only vs approved writes | Adopt | Essential: audited pages are untrusted input (prompt injection). Never autonomous production writes |

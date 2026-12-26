@@ -2,6 +2,29 @@
 
 All notable versions. Older versions stay downloadable from GitHub Releases/tags.
 
+## v1.1.0 — 2026-12-26
+**Anexo v1.1.0 — Packaging & Reliability Update.** Packaging and
+reliability release following the 2026-12-26 effectiveness review of
+v1.0.0. Release notes:
+[docs/RELEASE-NOTES-v1.1.0.md](docs/RELEASE-NOTES-v1.1.0.md).
+- **Packaging:** clean-machine fixes for the bundled Python sidecar
+  (project listing, CI sidecar build, browser discovery) so the shipped
+  package does not depend on a system Python or a downloaded Chromium
+- **Debugging-only, enforced at the source:** legacy SEO/GEO/font
+  marketing-audit findings are removed before anything is persisted or
+  exported, instead of being relabelled; one redactor covers exports
+- **Capability status (Preview — coming in v1.2):** Live Browser Attach,
+  BYOK sending (v1.1 stores the key in the OS keychain and previews the
+  redacted payload; nothing is sent), Slack/Teams/Linear/GitHub delivery
+  (no TLS sender wired), PDF and `.debugpack` export (Markdown/HTML/JSON
+  work), source-map symbolication (stack parsing works), EWMA/Drain on
+  live logs (fingerprint grouping of session errors works), live PID
+  monitoring (one-shot snapshot + 30s command capture work), bundled
+  `anexo-cli` (build from source), OTLP lines / MCP findings in the UI
+- **README:** prominent v1.1.0 section, capabilities table limited to
+  wired behaviour, Known Limits section; static banner/final logo
+  unchanged; asset naming unchanged; builds still unsigned
+
 ## v1.0.0 — 2026-12-24
 **Anexo — Debug Agent** (formerly DebugAgent v0.9, AI QA Agent ≤ v0.8).
 Biggest/final v1.0 upgrade, in place — existing projects, history and
@@ -119,7 +142,7 @@ blueprint §3/§14, structure implemented as ai_qa/ modules):
 - **Rule registry:** NAV/BUG/SEO/GEO/FONT/PERF/MOB/A11Y/SEC/PLAT
   rule IDs + version, severity rationale, applicability; findings
   carry status/confidence/expected/observed/reproduction steps/WCAG
-- **Coverage honesty:** per-category checked/passed/failed/skipped/
+- **Coverage reporting:** per-category checked/passed/failed/skipped/
   inconclusive; skipped checks listed with reasons and excluded from
   denominators (never passed); browsers/viewports actually used;
   severe confirmed failures shown independently
@@ -136,7 +159,7 @@ blueprint §3/§14, structure implemented as ai_qa/ modules):
   HTML/Markdown; JSON schema_version 2.0 (old keys kept)
 - **GitHub presentation:** animated coding hero (typing audit
   pipeline + lifecycle), complete features list, blueprint roadmap
-  table (implemented vs planned, honestly), detailed release notes
+  table (implemented vs planned), detailed release notes
 - 73 offline tests (61 + 12 blueprint workspace, incl. seeded-defect
   fixture recheck)
 

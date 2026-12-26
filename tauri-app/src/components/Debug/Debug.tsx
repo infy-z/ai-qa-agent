@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { parseStack } from "../../api";
 
-/** Debugging focus: console/network errors, stack traces + source-map-ready
- * symbolication, root-cause links, evidence timeline, reproduction steps,
+/** Debugging focus: console/network errors, stack-trace parsing (source-map
+ * symbolication is Preview/v1.2 — resolver is not wired), root-cause links, evidence timeline, reproduction steps,
  * audit checkpoints (breakpoints translated to human-approved actions). */
 export default function Debug({ result, analysis }: { result: any; analysis: any }) {
   const [trace, setTrace] = useState("Error: checkout failed\n    at checkout (https://shop.example/app.min.js:1:4821)\n    at Object.<anonymous> (node:internal/modules/cjs:100:1)");
@@ -22,9 +22,10 @@ export default function Debug({ result, analysis }: { result: any; analysis: any
     {(analysis?.causal_links ?? []).map((l: any, i: number) =>
       <div key={i} className="logline">{l.from} → {l.to}: {l.reason}</div>)}
     {!analysis?.causal_links?.length && <p className="muted">Heuristic root-cause links appear after analysis (e.g. heavy images → slow page).</p>}
-    <h3>Stack trace symbolication (source-map-ready)</h3>
+    <h3>Stack trace parsing <span className="pill warn">Source maps: Preview · v1.2</span></h3>
+    <p className="muted small">Frames are parsed and classified user vs runtime. Minified frames are <b>not</b> mapped back to original source yet.</p>
     <textarea rows={4} value={trace} onChange={e => setTrace(e.target.value)} />
-    <button onClick={async () => setFrames(await parseStack(trace))}>Parse & symbolicate</button>
+    <button onClick={async () => setFrames(await parseStack(trace))}>Parse stack trace</button>
     {frames?.frames?.map((f: any, i: number) => <div key={i} className="logline">
       {f.is_user_code ? "● user" : "○ runtime"} {f.function} — {f.original ?? `${f.file}:${f.line}:${f.column}`}</div>)}
     <h3>Evidence timeline</h3>

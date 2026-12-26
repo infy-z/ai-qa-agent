@@ -1,6 +1,6 @@
 //! Minimal, std-only local servers for Anexo - Debug Agent.
 //!
-//! Honest scope: this is *not* a full OTLP protobuf decoder and *not* a
+//! Scope: this is *not* a full OTLP protobuf decoder and *not* a
 //! full JSON parser. It accepts OTLP/HTTP JSON (or plain text) bodies on
 //! `POST /v1/logs` and `POST /v1/traces`, stores each non-empty line
 //! redacted in a shared buffer, and serves a small MCP-style JSON-RPC 2.0

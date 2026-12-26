@@ -71,7 +71,7 @@ what is new, still present, or **resolved — verified by recheck**.
 
 Bugs · technical SEO · GEO/AEO · fonts · performance · mobile ·
 accessibility · security · exact code locations · projects/history ·
-finding lifecycle + verified rechecks · coverage honesty · platform
+finding lifecycle + verified rechecks · coverage reporting · platform
 packs · HTML/Markdown/JSON reports · contact Md in-app.
 
 ## 📬 Get these bugs fixed

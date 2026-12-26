@@ -13,6 +13,12 @@ TRIPLE="${1:-$(rustc -vV | sed -n 's/host: //p')}"
 EXT=""; case "$TRIPLE" in *windows*) EXT=".exe";; esac
 mkdir -p tauri-app/src-tauri/binaries
 cp "dist/anexo-sidecar$EXT" "tauri-app/src-tauri/binaries/anexo-sidecar-$TRIPLE$EXT"
-# Smoke test the packaged binary before declaring it built.
+# Smoke test the packaged binary before declaring it built: healthcheck
+# plus a real audit of a local fixture (findings + browser launch).
+# Local builds may lack a browser; CI runs the same smoke without
+# --allow-no-browser so the browser path is proven there.
 "tauri-app/src-tauri/binaries/anexo-sidecar-$TRIPLE$EXT" --healthcheck
+"$PY" tauri-app/sidecar/packaged_smoke.py \
+  --sidecar "tauri-app/src-tauri/binaries/anexo-sidecar-$TRIPLE$EXT" \
+  --allow-no-browser
 echo "sidecar: tauri-app/src-tauri/binaries/anexo-sidecar-$TRIPLE$EXT"

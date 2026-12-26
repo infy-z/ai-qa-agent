@@ -4,7 +4,7 @@
 //! Std-only: payloads are hand-built JSON strings (no serde), and the only
 //! transport implemented here is plain `http://` over `std::net::TcpStream`.
 //! `https://` endpoints — which is to say every real Slack/Teams/Linear/
-//! GitHub endpoint — return an honest [`DeliveryError::HttpsRequiresReqwest`]
+//! GitHub endpoint — return an clear [`DeliveryError::HttpsRequiresReqwest`]
 //! instead of pretending to send. The caller wires a `reqwest` (rustls)
 //! sender behind the same [`HttpRequest`] shape; [`curl_command`] renders a
 //! copy-pasteable equivalent for manual delivery/debugging.
@@ -776,7 +776,7 @@ const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
 
 /// Send a request over plain HTTP using only `std::net::TcpStream`.
 ///
-/// Honest limits: `https://` returns [`DeliveryError::HttpsRequiresReqwest`]
+/// Known limits: `https://` returns [`DeliveryError::HttpsRequiresReqwest`]
 /// (std has no TLS — real Slack/Teams/Linear/GitHub delivery needs the
 /// reqwest/rustls sender). Unresolved `${…}` secret placeholders and
 /// CR/LF header injection are refused. Chunked and Content-Length
@@ -1360,7 +1360,7 @@ mod tests {
     }
 
     #[test]
-    fn https_and_placeholders_are_honest_errors() {
+    fn https_and_placeholders_return_clear_errors() {
         let req = HttpRequest::post_json("https://api.linear.app/graphql", "{}");
         match send_http(&req, Duration::from_secs(1)) {
             Err(DeliveryError::HttpsRequiresReqwest(host)) => {

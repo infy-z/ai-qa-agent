@@ -141,7 +141,7 @@ and string-based because it feeds a debugger UI [8].
    so they all become `x-*`/`x-ai` extensions. Once most traffic is custom,
    no existing client understands your protocol; you have invented a
    private protocol while inheriting DAP's session lifecycle, capability
-   negotiation and stringly-typed variable model. The honest move is to
+   negotiation and stringly-typed variable model. The recommended move is to
    define your own small schema (the app already has one: findings with
    rule IDs, fingerprints, lifecycle in SQLite/JSON `schema_version: 2.0`).
 4. **The transport stack is internally inconsistent.** DAP's base protocol
@@ -257,7 +257,7 @@ page (Playwright/CDP — not the static engine), and (b) the site actually
 publishes source maps, which many production sites deliberately do not
 (they upload them privately to error trackers instead) [23]. So: a nice
 enhancement to console-error findings, gated on map availability, with
-honest "unmapped" labelling otherwise. Implementation is small (VLQ decode
+clear "unmapped" labelling otherwise. Implementation is small (VLQ decode
 + lookup); Sentry's Rust `symbolic`/`sourcemap` crates exist if Rust is
 present [24], but Python can do this fine.
 
@@ -309,14 +309,14 @@ only after measuring a frame-rate problem.
   baseline. This becomes sound only across the recheck history the app
   already stores (e.g. page weight, error count, score per project over
   runs) — and even then, with a handful of runs per project, simple
-  threshold/delta rules ("errors doubled since last run") are more honest
+  threshold/delta rules ("errors doubled since last run") are clearer
   than statistics that imply a distribution you do not have. Label any
   such output as change detection, not anomaly detection.
 - **Root-cause DAG: overclaimed as stated.** Building a DAG of findings
   (e.g. missing canonical → duplicate content → ranking risk) is useful as
   a *grouping/explanation* structure. Calling edges "root cause" asserts
   causation that co-occurrence in one audit cannot establish. The current
-  product's honesty model (candidate vs confirmed, confidence, skipped
+  product's reporting model (candidate vs confirmed, confidence, skipped
   with reasons) must apply: edges are "related / likely contributes",
   confirmed only by recheck after a fix.
 
@@ -324,7 +324,7 @@ Verdict: adopt templates + fingerprint clustering now; defer EWMA until
 per-project history is deep enough; rename root-cause DAG to finding-
 relationship graph with confidence labels.
 
-## 11. BYOK LLM plugins — sound; one client, keychain, honest redaction
+## 11. BYOK LLM plugins — sound; one client, keychain, redaction
 
 **One OpenAI-compatible client covers the list.** OpenRouter exposes an
 OpenAI-compatible API (`https://openrouter.ai/api/v1`, Bearer key, model

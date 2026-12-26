@@ -5,8 +5,8 @@ export default function Logs({ result }: { result: any }) {
   const clusters = result?.telemetry?.clusters ?? [];
   const shown = events.filter((e: any) => (sev === "all" || e.severity === sev) &&
     e.message.toLowerCase().includes(q.toLowerCase()));
-  return <section className="card"><h2>Logs — ring buffer + clustering</h2>
-    <p className="muted">Latest 100,000 audit/console events in Rust ring buffer; repetitive errors grouped Drain-style. Secrets redacted.</p>
+  return <section className="card"><h2>Logs — audit events + fingerprint clusters</h2>
+    <p className="muted">Events from the last web session, grouped by message fingerprint after the run. Live Drain clustering / EWMA on streamed or tailed logs is <b>Preview, coming in v1.2</b>. Secrets redacted.</p>
     <div className="row"><select value={sev} onChange={e => setSev(e.target.value)}>
       {["all","info","warning","error","critical"].map(s => <option key={s}>{s}</option>)}</select>
       <input placeholder="Filter logs…" value={q} onChange={e => setQ(e.target.value)} /></div>

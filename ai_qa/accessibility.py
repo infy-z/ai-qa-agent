@@ -1,5 +1,5 @@
 """Accessibility expansion (blueprint §7): WCAG-mapped deterministic
-checks computable statically + honest manual-review tasks.
+checks computable statically + manual-review tasks.
 """
 import re
 

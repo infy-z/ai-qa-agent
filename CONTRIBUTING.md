@@ -10,7 +10,7 @@ tool for websites, web applications and software, built by Md Zahid
   in this repo; that is a separate later product.
 - **Local-first.** No mandatory cloud backend, no telemetry phoning home,
   local servers bind `127.0.0.1` only.
-- **Honesty in results.** Skipped checks are reported as skipped, never
+- **Accuracy in results.** Skipped checks are reported as skipped, never
   counted as passed; a finding is resolved only after a comparable recheck.
 - **Secrets stay secret.** BYOK keys live in the OS keychain; payloads are
   redacted and previewed before leaving the machine.

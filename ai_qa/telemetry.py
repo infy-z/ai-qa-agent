@@ -53,45 +53,133 @@ class RingBuffer:
 
 
 # ------------------------------------------------------------------- redaction
+# ONE redactor for every persist/export path (report.json/md/html,
+# SQLite, sidecar payloads). Policy, clearly:
+#   * secrets are ALWAYS redacted — there is no toggle that turns this
+#     off, because a planted API key/password must never reach a file;
+#   * PII (email/phone) is redacted by default and is the only part the
+#     ``include_pii=False`` toggle may keep.
 _SECRET_PATTERNS = [
-    # key=value / key: value secrets
-    (re.compile(r"(?i)\b(api[_-]?key|access[_-]?token|auth[_-]?token|token|"
-                r"password|passwd|secret|private[_-]?key|client[_-]?secret)"
-                r"(\s*[:=]\s*)(\S+)"), r"\1\2[REDACTED]"),
+    # PEM private-key blocks
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?"
+                r"-----END [A-Z ]*PRIVATE KEY-----", re.S), "[REDACTED]"),
     # Authorization headers / bearer tokens
     (re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._\-+/=]{8,}"),
      r"\1 [REDACTED]"),
+    # key=value / key: value / "key": "value" secrets (quoted or bare)
+    (re.compile(r"(?i)\b(api[_-]?key|access[_-]?token|refresh[_-]?token|"
+                r"auth[_-]?token|id[_-]?token|token|password|passwd|pwd|"
+                r"secret|client[_-]?secret|private[_-]?key|session[_-]?id|"
+                r"cookie|set-cookie|authorization)"
+                r"([\"']?\s*[:=]\s*)([\"']?)([^\s\"',;}&]+)(\3)"),
+     r"\1\2\3[REDACTED]\3"),
     # Well-known token shapes
-    (re.compile(r"\bsk-[A-Za-z0-9_\-]{16,}\b"), "[REDACTED]"),
-    (re.compile(r"\bghp_[A-Za-z0-9]{20,}\b"), "[REDACTED]"),
+    (re.compile(r"\bsk-(?:ant-)?[A-Za-z0-9_\-]{16,}\b"), "[REDACTED]"),
+    (re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"), "[REDACTED]"),
+    (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"), "[REDACTED]"),
+    (re.compile(r"\bglpat-[A-Za-z0-9_\-]{16,}\b"), "[REDACTED]"),
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED]"),
+    (re.compile(r"\bAIza[0-9A-Za-z_\-]{20,}\b"), "[REDACTED]"),
     (re.compile(r"\bxox[baprs]-[A-Za-z0-9\-]{10,}\b"), "[REDACTED]"),
+    (re.compile(r"\bnpm_[A-Za-z0-9]{20,}\b"), "[REDACTED]"),
     # JWTs
     (re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\."
                 r"[A-Za-z0-9_\-]{8,}\b"), "[REDACTED]"),
-    # Emails and Indian/international phone-ish numbers (PII)
-    (re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),
-     "[EMAIL]"),
-    (re.compile(r"(?<!\d)(?:\+91[\s\-]?)?[6-9]\d{9}(?!\d)"), "[PHONE]"),
-    # Card-like long digit runs
+    # Card-like long digit runs (treated as secret, never toggleable)
     (re.compile(r"(?<!\d)(?:\d[ \-]?){13,19}(?!\d)"), "[CARD]"),
 ]
 
+_PII_PATTERNS = [
+    (re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),
+     "[EMAIL]"),
+    (re.compile(r"(?<!\d)(?:\+91[\s\-]?)?[6-9]\d{9}(?!\d)"), "[PHONE]"),
+]
 
-def redact_secrets(text):
-    """Best-effort redaction. Returns (clean_text, redaction_count).
+# Dict keys whose whole value is a secret whatever its shape, e.g.
+# {"api_key": "FAKE..."} or {"Authorization": "..."} in evidence.
+_SENSITIVE_KEY_RE = re.compile(
+    r"(?i)^(api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|"
+    r"id[_-]?token|token|password|passwd|pwd|secret|client[_-]?secret|"
+    r"private[_-]?key|session[_-]?id|cookie|set-cookie|authorization|"
+    r".*[_-](token|secret|password|passwd|api[_-]?key))$")
 
-    Best-effort only: callers sending data to an LLM must still show the
+
+_INPUT_TAG_RE = re.compile(r"(?i)<input\b[^>]*>")
+_SENSITIVE_ATTR_RE = re.compile(
+    r"(?i)\b(?:name|id|type)\s*=\s*[\"'][^\"']*"
+    r"(?:password|passwd|api[_-]?key|token|secret)[^\"']*[\"']")
+_VALUE_ATTR_RE = re.compile(
+    r"(?i)(\bvalue\s*=\s*)([\"'])[^\"']*\2")
+
+
+def _redact_input_values(text):
+    """Mask value= on password/api-key/token/secret form inputs.
+
+    Code snippets carry raw tags like
+    ``<input name='api_key' value='...'>`` where the secret is not
+    adjacent to its key name, so key=value patterns alone miss it.
+    """
+    count = 0
+
+    def fix(match):
+        nonlocal count
+        tag = match.group(0)
+        if not _SENSITIVE_ATTR_RE.search(tag):
+            return tag
+        tag, n = _VALUE_ATTR_RE.subn(r"\1\2[REDACTED]\2", tag)
+        count += n
+        return tag
+
+    return _INPUT_TAG_RE.sub(fix, text), count
+
+
+def redact_text(text, include_pii=True):
+    """Redact one string. Returns (clean_text, redaction_count).
+
+    Secrets are always redacted; ``include_pii=False`` (the report
+    toggle off) keeps only email/phone PII. Best-effort pattern
+    matching: callers sending data to an LLM must still show the
     payload preview to the user (blueprint review, BYOK security).
     """
     if not text:
         return text, 0
-    count = 0
-    out = str(text)
-    for rx, repl in _SECRET_PATTERNS:
+    out, count = _redact_input_values(str(text))
+    patterns = _SECRET_PATTERNS + (_PII_PATTERNS if include_pii else [])
+    for rx, repl in patterns:
         out, n = rx.subn(repl, out)
         count += n
     return out, count
+
+
+def redact_secrets(text, include_pii=True):
+    """Backward-compatible alias for :func:`redact_text`."""
+    return redact_text(text, include_pii=include_pii)
+
+
+def redact_value(obj, include_pii=True):
+    """Deep-copy ``obj`` with every string redacted (dict keys too).
+
+    Values under sensitive keys (api_key/password/token/...) are
+    replaced wholesale. Non-string scalars pass through unchanged.
+    This is the single entry point persist/export code must use.
+    """
+    if isinstance(obj, dict):
+        out = {}
+        for key, value in obj.items():
+            clean_key = redact_text(key, include_pii)[0] \
+                if isinstance(key, str) else key
+            if isinstance(key, str) and _SENSITIVE_KEY_RE.match(key) \
+                    and value not in (None, "", [], {}):
+                out[clean_key] = "[REDACTED]"
+            else:
+                out[clean_key] = redact_value(value, include_pii)
+        return out
+    if isinstance(obj, (list, tuple)):
+        cleaned = [redact_value(v, include_pii) for v in obj]
+        return tuple(cleaned) if isinstance(obj, tuple) else cleaned
+    if isinstance(obj, str):
+        return redact_text(obj, include_pii)[0]
+    return obj
 
 
 # --------------------------------------------------------------- log clustering

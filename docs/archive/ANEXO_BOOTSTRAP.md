@@ -665,7 +665,7 @@ legacy_and_presentation:
 
 ### Screen 0 — Boot & Loading Panel (`src/screens/BootLoadingScreen.tsx`)
 - Seamless `#0B0D10` background matching `tauri.conf.json` and `index.html` (zero white flash).
-- Geometric `Anexo` mark (`44px`), title `Anexo - Debug Agent`, sleek `240px x 2px` progress bar, and honest live Rust startup status lines (`Rust core -> SQLite WAL/FTS5 -> Python sidecar -> OTLP :4318 & MCP :4319`).
+- Geometric `Anexo` mark (`44px`), title `Anexo - Debug Agent`, sleek `240px x 2px` progress bar, and live Rust startup status lines (`Rust core -> SQLite WAL/FTS5 -> Python sidecar -> OTLP :4318 & MCP :4319`).
 - Inline recovery card if Python sidecar fails (`[Retry Sidecar]` / `[Continue in Rust-Only Software & Log Mode]`).
 - Guided zero-browser banner if no Chromium browser is installed (`[Install Managed Browser (~140 MB)]` or `[Select Browser Path]`).
 - Respects `prefers-reduced-motion: reduce`.

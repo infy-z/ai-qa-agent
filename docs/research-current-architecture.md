@@ -127,7 +127,7 @@ itself. `ai_qa.rules.classify()` then attaches ruleId/version, status
 (low/medium/high by heuristic keywords), expected/observed, reproduction
 steps, browser/viewport labels, WCAG where mapped.
 
-**Coverage honesty** is a real design feature: per-category
+**Coverage reporting** is a real design feature: per-category
 checked/passed/failed/skipped/inconclusive derived from rule counts;
 7–8 skipped checks always listed with reasons (journeys, CWV, keyboard,
 rendered contrast, visual baselines, AI explanations, GSC/Ahrefs, plus
@@ -290,7 +290,7 @@ Usable today:
   subset in `crawl_pages`.
 - **`ai_qa` seams:** `platform_checks` (new platform pack = detection
   scoring + branch), `accessibility_checks`, `coverage.skipped_checks`
-  (honest roadmap placeholders), `reports.py` section builders,
+  (roadmap placeholders), `reports.py` section builders,
   `contracts.PRESETS`/`MANUAL_REVIEW_TASKS`, `Store` API.
 - **Rule registry:** adding a rule = one tuple in `_RULE_DEFS`; coverage
   counts derive automatically.
@@ -403,6 +403,6 @@ auto-retry. It implements blueprint Phases 0–1, 3 (recheck/lifecycle),
 5 (static packs) and 6 (distribution), with Phase 2 foundations;
 journeys (4), scheduling/notifications, search/AI connectors (7), any
 LLM feature, logging/telemetry, and rendered-browser QA beyond optional
-Playwright console/screenshot remain unbuilt and are honestly labelled
+Playwright console/screenshot remain unbuilt and are clearly labelled
 skipped/roadmap in-app and in reports. 81 offline unit tests pass
 (3 Qt smoke tests skip without PySide6).

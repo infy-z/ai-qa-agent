@@ -2,7 +2,7 @@
  "name": "Anexo - Debug Agent",
  "tagline": "Local-first AI debugging for websites, web apps and softwares",
  "formerly": "AI QA Agent",
- "version": "1.0.0",
+ "version": "1.1.0",
  "identifier": "com.fyntirix.anexo",
  "packages": {
   "windows": "Anexo-Windows.exe",

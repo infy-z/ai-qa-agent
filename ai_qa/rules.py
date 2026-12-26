@@ -2,7 +2,70 @@
 category, severity rationale and applicability. Findings are classified
 deterministically from category + message patterns.
 """
+import re
+
 from .contracts import RULES_VERSION
+
+# Forbidden product scope (AGENTS.md section 5): SEO/GEO/font marketing
+# audits are a separate product. Legacy engine versions relabelled some
+# of these findings "Bugs"/"Accessibility", so category alone is not
+# enough — the message patterns below catch the relabelled ones. Every
+# score/persist/export path filters through is_legacy_issue BEFORE the
+# finding can be scored, stored, or written to a report file.
+FORBIDDEN_CATEGORIES = frozenset({"SEO", "GEO/AEO", "GEO", "AEO",
+                                  "Fonts", "Font"})
+FORBIDDEN_RULE_PREFIXES = ("SEO-", "GEO-", "FONT-")
+
+_LEGACY_MESSAGE_RE = re.compile(
+    r"(?i)("
+    r"missing (canonical|meta description|og:|twitter:card|favicon|"
+    r"robots\.txt|sitemap|llms\.txt|json-ld|structured data)"
+    r"|no (json-ld|structured data|faqpage|breadcrumb|favicon|"
+    r"question-style|hreflang|sitemap)"
+    r"|canonical (url|tag|points|link|host)|points to a different url"
+    r"|robots (noindex|nofollow|meta)|noindex|nofollow"
+    r"|meta description (length|missing)|title length \d+ chars"
+    r"|missing og:|twitter:card|open graph"
+    r"|json-ld|structured data|schema missing|missing required field"
+    r"|(organization|website|faqpage|breadcrumb) schema"
+    r"|robots\.txt|sitemap\.xml|sitemap url|llms\.txt"
+    r"|question-style headings|answer[- ]engine|ai crawler"
+    r"|hreflang|generic filenames|image search"
+    r"|internal link\(s\) on homepage|weak internal linking"
+    r"|duplicate (title|meta description) on|orphan page"
+    r"|deep page:.*clicks|trailing-slash duplicate"
+    r"|url structure:|host variants serve|duplicate-content"
+    r"|font (families|weights|file|files|display)|font-display"
+    r"|webfonts?|google fonts|@font-face|foit|display=swap"
+    r"|fonts? (loaded|used but none preloaded)"
+    r")")
+
+
+def is_legacy_issue(issue):
+    """True for out-of-scope SEO/GEO/font findings, however labelled.
+
+    Accepts an issue dict or a (severity, category, message) tuple.
+    """
+    if isinstance(issue, dict):
+        category = issue.get("category", "")
+        message = issue.get("message", "")
+        rule = str(issue.get("ruleId") or issue.get("rule_id") or "")
+        if issue.get("out_of_scope"):
+            return True
+    elif isinstance(issue, (list, tuple)) and len(issue) >= 3:
+        category, message, rule = issue[1], issue[2], ""
+    else:
+        return False
+    if category in FORBIDDEN_CATEGORIES:
+        return True
+    if rule.startswith(FORBIDDEN_RULE_PREFIXES):
+        return True
+    return bool(_LEGACY_MESSAGE_RE.search(str(message or "")))
+
+
+def filter_legacy_issues(issues):
+    """Drop out-of-scope findings; keep debugging findings in order."""
+    return [i for i in (issues or []) if not is_legacy_issue(i)]
 
 # id, category, title, severity rationale, applicability, patterns, wcag
 _RULE_DEFS = [
@@ -109,10 +172,10 @@ def classify(issue):
     """
     msg = (issue.get("message") or "").lower()
     cat = issue.get("category", "")
-    if cat in ("SEO", "GEO/AEO", "Fonts"):
+    if is_legacy_issue(issue):
         # Outside Anexo debugging scope: never assign a debug rule.
-        # The sidecar boundary scrub drops these before emission;
-        # legacy engine callers keep working during migration.
+        # Score/persist/export paths drop these before they can be
+        # scored, stored, or written to a report file.
         out = dict(issue)
         out.update({"ruleId": None, "ruleVersion": RULES_VERSION,
                     "out_of_scope": True,

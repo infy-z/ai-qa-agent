@@ -81,7 +81,7 @@ EWMA anomaly/regression detection · root-cause DAG · evidence timeline ·
 process/PID monitoring · log-file watching · API probe · state inspection ·
 slowest-things waterfall · reproduction steps · fix packs ·
 recheck proof (resolved only when verified, never assumed) ·
-coverage honesty (skipped checks listed, never counted as passed).
+coverage reporting (skipped checks listed, never counted as passed).
 
 ## 🏗️ Under the hood
 
