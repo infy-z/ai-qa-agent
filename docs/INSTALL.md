@@ -18,10 +18,16 @@ sidecar travels inside the package.
 ## 🪟 Windows x64
 
 1. Download and unzip `Anexo-Debug-Agent-Windows.zip`.
-2. Run it and follow the installer.
-3. If SmartScreen appears ("Windows protected your PC"), choose
-   **More info → Run anyway**. This happens when the build is unsigned;
-   Anexo never asks for your Windows password.
+2. Run the NSIS `*-setup.exe` inside (per-user install, no admin
+   prompt). The `.msi` in the zip is for enterprise/GPO deployment.
+3. If SmartScreen appears ("Windows protected your PC" / "Unknown
+   publisher"), choose **More info → Run anyway**. Builds are
+   unsigned until the code-signing certificate is issued (see
+   [SIGNING.md](SIGNING.md)); Anexo never asks for your Windows
+   password.
+4. Your reports, exports and workspace are stored in
+   `%APPDATA%\com.fyntirix.anexo\` — never in the install folder,
+   so audits work without admin rights.
 
 ## 🍎 macOS — pick your chip first
 

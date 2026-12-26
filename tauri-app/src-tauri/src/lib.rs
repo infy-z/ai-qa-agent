@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
-use tauri::{Emitter, State};
+use tauri::{Emitter, Manager, State};
 
 pub struct AppState {
     pub ring: Mutex<RingBuffer>,
@@ -114,6 +114,137 @@ fn is_python_script(path: &std::path::Path) -> bool {
     path.extension().map(|e| e == "py").unwrap_or(false)
 }
 
+/// Per-user app-data dir for com.fyntirix.anexo — the ONLY place the
+/// installed app writes by default.
+///
+/// Bug3 (v1.1.1, Windows WinError 5 'reports'): Start Session sent
+/// the sidecar no output dir, the engine defaulted to the relative
+/// `reports/<domain>`, and that resolved against the install folder
+/// (Program Files), which a normal user cannot write to. Tauri's
+/// app_data_dir is `%APPDATA%\com.fyntirix.anexo` on Windows,
+/// `~/Library/Application Support/com.fyntirix.anexo` on macOS and
+/// `$XDG_DATA_HOME/com.fyntirix.anexo` on Linux — always writable
+/// by the signed-in user, never the install dir or cwd.
+fn app_data_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path().app_data_dir()
+        .map_err(|e| format!("Could not resolve the Anexo app-data folder: {e}"))
+}
+
+fn home_dir() -> Option<std::path::PathBuf> {
+    std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))
+        .map(std::path::PathBuf::from)
+}
+
+/// Filesystem-safe folder name for a host[:port]; mirrors
+/// ai_qa.app_paths.sanitize_domain so Rust and Python agree on the
+/// report folder (colons/brackets are illegal in Windows paths).
+fn sanitize_domain(domain: &str) -> String {
+    let mut out = String::new();
+    let mut in_bad_run = false;
+    for ch in domain.chars() {
+        if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-') {
+            out.push(ch);
+            in_bad_run = false;
+        } else if !in_bad_run {
+            out.push('_');
+            in_bad_run = true;
+        }
+    }
+    let trimmed = out.trim_matches(|c| c == '.' || c == '_');
+    if trimmed.is_empty() { "local-file".into() } else { trimmed.to_string() }
+}
+
+fn domain_of(url: &str) -> String {
+    let rest = url.trim().split("://").last().unwrap_or("");
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.rsplit('@').next().unwrap_or(host);
+    sanitize_domain(host)
+}
+
+fn copy_if_missing(src: &std::path::Path, dst: &std::path::Path) {
+    if src.is_file() && !dst.exists() {
+        if let Some(parent) = dst.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::copy(src, dst);
+    }
+}
+
+/// Copy pre-fix data into app-data where the new file is absent:
+/// `~/AI-QA-Agent-Reports/` (workspace DB + per-domain reports),
+/// `~/Anexo-Reports/` (old exports) and a cwd-relative `reports/`.
+/// Originals are left untouched; failures never break a run. The
+/// Python sidecar performs the same migration (ai_qa.app_paths) as
+/// a second line of defence.
+fn migrate_legacy_from(home: Option<&std::path::Path>,
+                       cwd: Option<&std::path::Path>,
+                       app_data: &std::path::Path) {
+    const REPORT_FILES: [&str; 4] =
+        ["report.json", "report.md", "report.html", "screenshot.png"];
+    let migrate_tree = |src_root: &std::path::Path| {
+        if let Ok(entries) = std::fs::read_dir(src_root) {
+            for entry in entries.flatten() {
+                let child = entry.path();
+                if child.is_dir() {
+                    let name = child.file_name()
+                        .map(|n| sanitize_domain(&n.to_string_lossy()))
+                        .unwrap_or_else(|| "local-file".into());
+                    for file in REPORT_FILES {
+                        copy_if_missing(&child.join(file),
+                            &app_data.join("reports").join(&name).join(file));
+                    }
+                }
+            }
+        }
+    };
+    if let Some(home) = home {
+        let legacy = home.join("AI-QA-Agent-Reports");
+        if legacy != app_data {
+            for suffix in ["", "-wal", "-shm"] {
+                copy_if_missing(&legacy.join(format!("workspace.db{suffix}")),
+                                &app_data.join(format!("workspace.db{suffix}")));
+            }
+            migrate_tree(&legacy);
+        }
+        for file in ["report.json", "report.md", "report.html"] {
+            copy_if_missing(&home.join("Anexo-Reports").join(file),
+                            &app_data.join("exports").join(file));
+        }
+    }
+    if let Some(cwd) = cwd {
+        let cwd_reports = cwd.join("reports");
+        if cwd_reports != app_data.join("reports") {
+            migrate_tree(&cwd_reports);
+        }
+    }
+}
+
+/// Resolve + create app-data (with reports/exports) and migrate any
+/// legacy data into it. Every default write goes under here.
+fn prepare_app_data(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    let dir = app_data_dir(app)?;
+    for sub in [dir.clone(), dir.join("reports"), dir.join("exports")] {
+        std::fs::create_dir_all(&sub)
+            .map_err(|e| format!("Could not create {}: {e}", sub.display()))?;
+    }
+    migrate_legacy_from(home_dir().as_deref(),
+                        std::env::current_dir().ok().as_deref(), &dir);
+    Ok(dir)
+}
+
+/// (app_data, report out_dir, workspace store) for one website run,
+/// all absolute under app-data and created up front, so the sidecar
+/// is always handed an explicit writable output dir (Bug3).
+fn sidecar_run_paths(app: &tauri::AppHandle, url: &str)
+    -> Result<(std::path::PathBuf, std::path::PathBuf, std::path::PathBuf), String> {
+    let app_data = prepare_app_data(app)?;
+    let out_dir = app_data.join("reports").join(domain_of(url));
+    std::fs::create_dir_all(&out_dir)
+        .map_err(|e| format!("Could not create {}: {e}", out_dir.display()))?;
+    let store_path = app_data.join("workspace.db");
+    Ok((app_data, out_dir, store_path))
+}
+
 /// Command that runs the sidecar one-shot (--legacy) protocol.
 ///
 /// Packaged builds MUST use the bundled externalBin binary: no system
@@ -179,6 +310,11 @@ fn stderr_tail(text: &str) -> String {
 
 fn run_sidecar(app: &tauri::AppHandle, req: &Value) -> Result<Value, String> {
     let mut cmd = sidecar_command(app)?;
+    // Sidecar cwd + ANEXO_APP_DATA_DIR are app-data, never the
+    // install dir: any relative write it might still attempt lands
+    // somewhere the user can write (Bug3 WinError 5).
+    let app_data = prepare_app_data(app)?;
+    cmd.current_dir(&app_data).env("ANEXO_APP_DATA_DIR", &app_data);
     let mut child = cmd
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|e| format!("Could not start sidecar: {e}"))?;
@@ -204,7 +340,10 @@ fn run_sidecar(app: &tauri::AppHandle, req: &Value) -> Result<Value, String> {
 
 #[tauri::command]
 fn list_projects(app: tauri::AppHandle) -> Result<Value, String> {
-    run_sidecar(&app, &json!({"action": "list_projects"}))
+    let app_data = prepare_app_data(&app)?;
+    run_sidecar(&app, &json!({"action": "list_projects",
+        "app_data_dir": app_data.to_string_lossy(),
+        "store_path": app_data.join("workspace.db").to_string_lossy()}))
 }
 
 #[tauri::command]
@@ -237,10 +376,12 @@ fn report_markdown(result: &Value) -> String {
 }
 
 #[tauri::command]
-fn export_report(result: Value, format: String) -> Result<Value, String> {
-    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE"))
-        .map_err(|_| "Home directory not found")?;
-    let dir = std::path::PathBuf::from(home).join("Anexo-Reports");
+fn export_report(app: tauri::AppHandle, result: Value, format: String)
+    -> Result<Value, String> {
+    // Exports live in app-data too (was ~/Anexo-Reports; prepare_
+    // app_data migrates those across). One writable home for every
+    // default write, never cwd/install dir (Bug3).
+    let dir = prepare_app_data(&app)?.join("exports");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let (name, body) = match format.as_str() {
         "json" => ("report.json", serde_json::to_string_pretty(&result).unwrap()),
@@ -286,12 +427,22 @@ async fn run_audit(app: tauri::AppHandle, state: State<'_, AppState>,
     let (browser_name, browser_path) = anexo_core::deps::find_browser()
         .ok_or_else(|| "No Chrome / Edge / Brave / Arc / Chromium browser found. Install Google Chrome (google.com/chrome) or Microsoft Edge, then run again — Anexo uses your installed browser and never downloads one.".to_string())?;
     cmd.env("ANEXO_BROWSER", &browser_path);
+    // Explicit absolute app-data output dir + store (Bug3): without
+    // these the sidecar defaulted to relative reports/<domain>
+    // under the read-only install dir and Start Session died with
+    // WinError 5 on Windows. Cwd/env pin the sidecar to app-data
+    // as well, so no relative write can reach Program Files.
+    let (app_data, out_dir, store_path) = sidecar_run_paths(&app, &url)?;
+    cmd.current_dir(&app_data).env("ANEXO_APP_DATA_DIR", &app_data);
     let mut child = cmd
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|e| format!("Could not start Anexo sidecar: {e}"))?;
     let stderr_thread = drain_stderr(&mut child);
     *state.child_pid.lock().unwrap() = Some(child.id());
-    let req = json!({"url": url, "preset": preset, "max_pages": max_pages});
+    let req = json!({"url": url, "preset": preset, "max_pages": max_pages,
+        "app_data_dir": app_data.to_string_lossy(),
+        "out_dir": out_dir.to_string_lossy(),
+        "store_path": store_path.to_string_lossy()});
     child.stdin.take().unwrap().write_all(format!("{req}\n").as_bytes()).map_err(|e| e.to_string())?;
     let stdout = child.stdout.take().unwrap();
     let mut result: Option<Value> = None;
@@ -402,6 +553,54 @@ mod packaging_tests {
         assert!(is_python_script(&PathBuf::from("sidecar/main.py")));
         assert!(!is_python_script(&PathBuf::from("anexo-sidecar.exe")));
         assert!(!is_python_script(&PathBuf::from("anexo-sidecar")));
+    }
+
+    #[test]
+    fn domain_of_sanitizes_for_windows_paths() {
+        // Bug3 companion: host:port / IPv6 colons are illegal in
+        // Windows path components even from a writable cwd.
+        assert_eq!(domain_of("https://example.com/path?q=1"), "example.com");
+        assert_eq!(domain_of("http://localhost:3000/"), "localhost_3000");
+        assert_eq!(domain_of("http://user:pw@[::1]:8080/x"), "1_8080");
+        assert_eq!(domain_of("example.com"), "example.com");
+        assert_eq!(sanitize_domain(""), "local-file");
+        assert_eq!(sanitize_domain(".."), "local-file");
+    }
+
+    #[test]
+    fn migrate_legacy_copies_without_overwriting_or_deleting() {
+        // Read-only-cwd simulation: legacy data sits under a fake
+        // home + fake install cwd; migration must land copies in
+        // app-data, keep originals, and never clobber newer files.
+        let root = std::env::temp_dir().join(format!(
+            "anexo-bug3-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let home = root.join("home");
+        let cwd = root.join("install");
+        let app_data = root.join("appdata").join("com.fyntirix.anexo");
+        std::fs::create_dir_all(home.join("AI-QA-Agent-Reports/example.com")).unwrap();
+        std::fs::create_dir_all(home.join("Anexo-Reports")).unwrap();
+        std::fs::create_dir_all(cwd.join("reports/old.example")).unwrap();
+        std::fs::create_dir_all(app_data.join("reports/example.com")).unwrap();
+        std::fs::write(home.join("AI-QA-Agent-Reports/workspace.db"), "db").unwrap();
+        std::fs::write(home.join("AI-QA-Agent-Reports/example.com/report.json"), "old").unwrap();
+        std::fs::write(home.join("Anexo-Reports/report.md"), "export").unwrap();
+        std::fs::write(cwd.join("reports/old.example/report.html"), "cwd").unwrap();
+        std::fs::write(app_data.join("reports/example.com/report.json"), "new").unwrap();
+
+        migrate_legacy_from(Some(&home), Some(&cwd), &app_data);
+
+        assert_eq!(std::fs::read_to_string(app_data.join("workspace.db")).unwrap(), "db");
+        assert_eq!(std::fs::read_to_string(
+            app_data.join("reports/example.com/report.json")).unwrap(), "new");
+        assert_eq!(std::fs::read_to_string(
+            app_data.join("exports/report.md")).unwrap(), "export");
+        assert_eq!(std::fs::read_to_string(
+            app_data.join("reports/old.example/report.html")).unwrap(), "cwd");
+        // Originals untouched (copy, never move).
+        assert!(home.join("AI-QA-Agent-Reports/workspace.db").is_file());
+        assert!(cwd.join("reports/old.example/report.html").is_file());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

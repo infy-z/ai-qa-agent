@@ -28,6 +28,11 @@ Core runs on the Python standard library alone.
 Usage:
     python auditor.py https://example.com
     python auditor.py https://example.com --out reports/example
+
+Without --out, reports go to the per-user app-data folder
+(<app-data>/com.fyntirix.anexo/reports/<domain>), never a
+cwd-relative folder: the installed app's cwd is its read-only
+install directory (Bug3, Windows WinError 5).
 """
 import argparse
 import gzip
@@ -48,14 +53,43 @@ try:  # modular blueprint package; engine stays stdlib-only
     from ai_qa import (FORBIDDEN_CATEGORIES, MANUAL_REVIEW_TASKS,
                        SCHEMA_VERSION, Store, accessibility_checks,
                        annotate, build_coverage, classify,
-                       default_store_path, detect_platform,
-                       filter_legacy_issues, is_legacy_issue,
-                       lifecycle_summary, platform_checks, redact_text,
+                       default_report_dir, default_store_path,
+                       detect_platform, filter_legacy_issues,
+                       is_legacy_issue, lifecycle_summary,
+                       migrate_legacy, platform_checks, redact_text,
                        redact_value, resolve_preset, scope_preview)
     from ai_qa import reports as _qa_reports
 except Exception:  # pragma: no cover - single-file fallback
     MANUAL_REVIEW_TASKS, SCHEMA_VERSION = [], "2.0"
     Store = None
+
+    def default_report_dir(domain, base=None):  # noqa: F811
+        # Mirror ai_qa.app_paths without the package: per-user
+        # app-data for com.fyntirix.anexo, NEVER cwd-relative (the
+        # installed app's cwd is its read-only install dir, Bug3).
+        import os
+        import re as _re
+        import sys as _sys
+        explicit = base or os.environ.get("ANEXO_APP_DATA_DIR")
+        if explicit:
+            root = Path(explicit).expanduser()
+        elif _sys.platform.startswith("win"):
+            root = Path(os.environ.get("APPDATA")
+                        or Path.home() / "AppData" / "Roaming") \
+                / "com.fyntirix.anexo"
+        elif _sys.platform == "darwin":
+            root = Path.home() / "Library" / "Application Support" \
+                / "com.fyntirix.anexo"
+        else:
+            root = Path(os.environ.get("XDG_DATA_HOME")
+                        or Path.home() / ".local" / "share") \
+                / "com.fyntirix.anexo"
+        safe = _re.sub(r"[^A-Za-z0-9._-]+", "_",
+                       str(domain or "")).strip("._") or "local-file"
+        return root / "reports" / safe
+
+    def migrate_legacy(base=None):  # noqa: F811
+        return []
 
 VERSION = "0.9.0"
 
@@ -1686,9 +1720,25 @@ def run_audit(url, max_pages=None, max_links=None, out_dir=None,
     url = _normalize_url(url)
     is_web = urlparse(url).scheme in ("http", "https")
     if out_dir is None:
+        # Default output is per-user app-data
+        # (<app-data>/com.fyntirix.anexo/reports/<domain>), NEVER a
+        # cwd-relative reports/<domain>: the installed app runs with
+        # its install folder as cwd, which is read-only for a normal
+        # Windows user (Bug3: WinError 5 Access denied 'reports').
+        # An explicit out_dir is the caller's choice and is kept;
+        # the sidecar re-roots relative paths under app-data before
+        # they reach here.
         domain = urlparse(url).netloc or "local-file"
-        out_dir = f"reports/{domain}"
-    Path(out_dir).mkdir(parents=True, exist_ok=True)
+        migrate_legacy()
+        out_dir = default_report_dir(domain)
+    try:
+        Path(out_dir).mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise AuditError(
+            f"Could not create the report folder {out_dir} "
+            f"({type(e).__name__}: {e}). Check that your user "
+            "app-data folder is writable, then try again.") from e
+    out_dir = str(out_dir)
     issues = []  # (severity, category, message)
 
     progress(f"Loading {url} ...", 0.05)
@@ -2225,7 +2275,8 @@ def main(argv=None):
         description="AI QA Agent — audit a website")
     ap.add_argument("url")
     ap.add_argument("--out", default=None,
-                    help="Output folder (default: reports/<domain>)")
+                    help="Output folder (default: per-user app-data "
+                         "com.fyntirix.anexo/reports/<domain>)")
     ap.add_argument("--max-links", type=int, default=None)
     ap.add_argument("--max-pages", type=int, default=None,
                     help="Same-domain pages to crawl (0 = homepage only)")
@@ -2240,12 +2291,12 @@ def main(argv=None):
                          "(API keys, passwords, tokens) are always "
                          "redacted and cannot be kept.")
     ap.add_argument("--store", default=None,
-                    help="Workspace DB path (default "
-                         "~/AI-QA-Agent-Reports/workspace.db)")
+                    help="Workspace DB path (default: per-user "
+                         "app-data com.fyntirix.anexo/workspace.db)")
     args = ap.parse_args(argv)
-    domain = urlparse(args.url if "://" in args.url
-                      else "https://" + args.url).netloc
-    out = args.out or f"reports/{domain}"
+    # No --out -> out_dir=None -> run_audit's app-data default.
+    # Never substitute a cwd-relative reports/<domain> here (Bug3).
+    out = args.out
     try:
         r = run_audit(args.url, max_pages=args.max_pages,
                       max_links=args.max_links, out_dir=out,
@@ -2259,7 +2310,7 @@ def main(argv=None):
         return 2
     print(f"Score: {r['score']}/100 | Issues: {len(r['issues'])} | "
           f"Pages crawled: {len(r.get('pages_crawled', []))} | "
-          f"Report: {out}/report.html")
+          f"Report: {r['report_paths']['html']}")
     for i in r["issues"]:
         print(f"  [{i['severity'].upper()}] {i['category']}: {i['message']}")
     return 0

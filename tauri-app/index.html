@@ -5,11 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Anexo - Debug Agent: local-first AI debugging for websites, web applications and software." />
     <meta name="theme-color" content="#0B0D10" />
-    <link rel="icon" type="image/webp" href="/anexo-logo.webp" />
+    <!-- PNG, not WebP: WebKitGTK (Linux) often lacks a WebP decoder and
+         showed a broken-image icon on the boot screen. 176px = 2x the
+         largest on-screen size; preloaded so it paints before the JS
+         bundle is parsed. Vite copies public/ into dist/ verbatim, so
+         this path is bundled in every Tauri package. -->
+    <link rel="icon" type="image/png" href="/assets/anexo-logo.png" />
+    <link rel="preload" as="image" type="image/png" href="/assets/anexo-logo.png" fetchpriority="high" />
     <title>Anexo - Debug Agent</title>
-    <style>html,body{background:#0B0D10;margin:0}</style>
+    <style>
+      html,body{background:#0B0D10;margin:0}
+      /* Pre-React boot splash: paints instantly, removed by App on mount. */
+      #boot-splash{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:28px;text-align:center;box-sizing:border-box;color:#E8EAED;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+      #boot-splash img{border-radius:18px}
+      #boot-splash h1{font-size:24px;margin:0;letter-spacing:-0.01em}
+      #boot-splash p{margin:0;color:#9AA3AD;font-size:13.5px}
+    </style>
   </head>
   <body>
+    <div id="boot-splash" role="status" aria-label="Anexo is starting">
+      <img src="/assets/anexo-logo.png" alt="" width="72" height="72" fetchpriority="high" decoding="async" />
+      <h1>Anexo - Debug Agent</h1>
+      <p>Starting…</p>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
