@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  packaged-sidecar:
+    name: Packaged sidecar (anexo-sidecar.spec + smoke)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build sidecar via anexo-sidecar.spec
+        run: bash tauri-app/sidecar/build-sidecar.sh x86_64-unknown-linux-gnu
+      - name: Packaged sidecar smoke test
+        run: python tauri-app/sidecar/packaged_smoke.py --sidecar tauri-app/src-tauri/binaries/anexo-sidecar-x86_64-unknown-linux-gnu
